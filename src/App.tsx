@@ -103,7 +103,7 @@ function App() {
                   NOC Toolkit
                 </p>
                 <h1 className="flex items-center gap-2 text-lg font-black tracking-tight text-[#1c1b1b]">
-                  FOLIOS PRO
+                  LANWAN By RC
                   <span className="rounded-full bg-[#e1e0ff] px-2.5 py-0.5 font-mono text-xs font-black text-[#07006c]">
                     v2.0
                   </span>
