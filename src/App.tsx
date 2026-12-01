@@ -1,7 +1,5 @@
 import {
   Copy,
-  FileText,
-  MailCheck,
   Network,
   StickyNote,
   Terminal,
@@ -9,7 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
-type View = "olt" | "mesaOnt" | "plantillas" | "cierreFolio" | "notes";
+type View = "olt" | "mesaOnt" | "notes";
 
 const viewLoaders = {
   olt: () =>
@@ -20,14 +18,6 @@ const viewLoaders = {
     import("./components/MesaAyudaOntView").then((module) => ({
       default: module.MesaAyudaOntView,
     })),
-  plantillas: () =>
-    import("./components/PlantillasView").then((module) => ({
-      default: module.PlantillasView,
-    })),
-  cierreFolio: () =>
-    import("./components/CierreFolioView").then((module) => ({
-      default: module.CierreFolioView,
-    })),
   notes: () =>
     import("./components/NotesView").then((module) => ({
       default: module.NotesView,
@@ -36,8 +26,6 @@ const viewLoaders = {
 
 const LazyOltCommandsView = lazy(viewLoaders.olt);
 const LazyMesaAyudaOntView = lazy(viewLoaders.mesaOnt);
-const LazyPlantillasView = lazy(viewLoaders.plantillas);
-const LazyCierreFolioView = lazy(viewLoaders.cierreFolio);
 const LazyNotesView = lazy(viewLoaders.notes);
 
 function classNames(...values: Array<string | false | null | undefined>) {
@@ -66,18 +54,6 @@ function App() {
         label: "Mesa Ayuda ONT",
         description: "Plantilla tecnica",
         icon: <Copy className="h-4 w-4" />,
-      },
-      {
-        id: "plantillas",
-        label: "Plantillas",
-        description: "Llamada, SD y N2",
-        icon: <FileText className="h-4 w-4" />,
-      },
-      {
-        id: "cierreFolio",
-        label: "Cierre de Folio",
-        description: "Correo no contacto",
-        icon: <MailCheck className="h-4 w-4" />,
       },
       {
         id: "notes",
@@ -174,7 +150,7 @@ function App() {
               Consola local LAN/WAN
             </p>
             <p className="mt-2 text-xs font-medium leading-relaxed text-[#464554]">
-              Herramientas sin persistencia para diagnostico, plantillas y cierre operativo.
+              Herramientas sin persistencia para diagnostico y notas operativas.
             </p>
           </div>
 
@@ -190,8 +166,6 @@ function App() {
           >
             {activeView === "olt" ? <LazyOltCommandsView onToast={notify} /> : null}
             {activeView === "mesaOnt" ? <LazyMesaAyudaOntView onToast={notify} /> : null}
-            {activeView === "plantillas" ? <LazyPlantillasView onToast={notify} /> : null}
-            {activeView === "cierreFolio" ? <LazyCierreFolioView onToast={notify} /> : null}
             {activeView === "notes" ? <LazyNotesView onToast={notify} /> : null}
           </Suspense>
         </main>
