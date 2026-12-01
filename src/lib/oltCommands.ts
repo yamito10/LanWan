@@ -138,6 +138,124 @@ export function parseOltPastedData(text: string, current: OltInputs) {
   return { inputs: next, updated };
 }
 
+export type CustomOltCommand = {
+  id: string;
+  title: string;
+  template: string;
+  createdAt: string;
+};
+
+export type OltTemplateVariable = {
+  name: string;
+  label: string;
+  example: string;
+  value: (inputs: OltInputs) => string;
+};
+
+// Debe coincidir con ALLOWED_VARIABLES en api/olt-commands.ts.
+export const OLT_TEMPLATE_VARIABLES: OltTemplateVariable[] = [
+  { name: "ip", label: "IP de OLT", example: "10.20.30.40", value: (i) => i.ip.trim() },
+  {
+    name: "sn",
+    label: "Serial (SN)",
+    example: "485754431A2B3C4D",
+    value: (i) => i.sn.trim().toUpperCase(),
+  },
+  {
+    name: "posicion",
+    label: "Posición F/S/P/O",
+    example: "0/1/2/30",
+    value: (i) => positionOrEmpty(i),
+  },
+  {
+    name: "fsp",
+    label: "F/S/P",
+    example: "0/1/2",
+    value: (i) => fromPosition(i, extractFirstThreeParts),
+  },
+  { name: "fs", label: "F/S", example: "0/1", value: (i) => fromPosition(i, extractGponPosition) },
+  {
+    name: "puerto_ont",
+    label: "Puerto y ONT",
+    example: "2 30",
+    value: (i) => fromPosition(i, extractLastTwoPartsWithSpace),
+  },
+  {
+    name: "fsp_o",
+    label: "F/S/P ONT",
+    example: "0/1/2 30",
+    value: (i) => fromPosition(i, extractFirstThreeAndLastWithSpace),
+  },
+  {
+    name: "fsp_ont",
+    label: "F/S/P ont ONT",
+    example: "0/1/2 ont 30",
+    value: (i) => fromPosition(i, extractPortOntId),
+  },
+  {
+    name: "ip_cliente",
+    label: "IP a verificar",
+    example: "192.168.1.50",
+    value: (i) => i.clientIp.trim(),
+  },
+];
+
+const variableByName = new Map(OLT_TEMPLATE_VARIABLES.map((variable) => [variable.name, variable]));
+
+function positionOrEmpty(inputs: OltInputs) {
+  return inputs.position.trim() ? normalizeOltPosition(inputs.position) : "";
+}
+
+function fromPosition(inputs: OltInputs, extract: (position: string) => string) {
+  const position = positionOrEmpty(inputs);
+  return position ? extract(position) : "";
+}
+
+export function findTemplateVariables(template: string) {
+  return [...new Set([...template.matchAll(/\{([^{}\s]+)\}/g)].map((match) => match[1]))];
+}
+
+export function findUnknownTemplateVariables(template: string) {
+  return findTemplateVariables(template).filter((name) => !variableByName.has(name));
+}
+
+/**
+ * Sustituye las variables de una plantilla. Devuelve null si alguna variable
+ * usada todavía no tiene valor (igual que Duplicidad IP sin IP a verificar).
+ */
+export function renderOltTemplate(template: string, inputs: OltInputs) {
+  let missing = false;
+  const text = template.replace(/\{([^{}\s]+)\}/g, (match, name: string) => {
+    const variable = variableByName.get(name);
+    if (!variable) return match;
+    const value = variable.value(inputs);
+    if (!value) missing = true;
+    return value;
+  });
+  return missing ? null : text;
+}
+
+export function exampleOltInputs(): OltInputs {
+  return {
+    ip: "10.20.30.40",
+    sn: "485754431A2B3C4D",
+    position: "0/1/2/30",
+    clientIp: "192.168.1.50",
+  };
+}
+
+export function generateCustomOltCommands(
+  inputs: OltInputs,
+  customCommands: CustomOltCommand[],
+): GeneratedOltCommand[] {
+  if (!isOltReady(inputs)) return [];
+  return customCommands.flatMap((command) => {
+    const text = renderOltTemplate(command.template, inputs);
+    if (!text) return [];
+    return [{ id: `custom:${command.id}`, title: command.title, lines: text.split("\n") }];
+  });
+}
+
 export function flattenOltCommands(commands: GeneratedOltCommand[]) {
   return commands.flatMap((command) => command.lines).join("\n");
 }
