@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   Copy,
   Network,
   StickyNote,
@@ -7,7 +8,7 @@ import {
 import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
-type View = "olt" | "mesaOnt" | "notes";
+type View = "olt" | "mesaOnt" | "care" | "notes";
 
 const viewLoaders = {
   olt: () =>
@@ -18,6 +19,10 @@ const viewLoaders = {
     import("./components/MesaAyudaOntView").then((module) => ({
       default: module.MesaAyudaOntView,
     })),
+  care: () =>
+    import("./components/ResumenCareView").then((module) => ({
+      default: module.ResumenCareView,
+    })),
   notes: () =>
     import("./components/NotesView").then((module) => ({
       default: module.NotesView,
@@ -26,6 +31,7 @@ const viewLoaders = {
 
 const LazyOltCommandsView = lazy(viewLoaders.olt);
 const LazyMesaAyudaOntView = lazy(viewLoaders.mesaOnt);
+const LazyResumenCareView = lazy(viewLoaders.care);
 const LazyNotesView = lazy(viewLoaders.notes);
 
 function classNames(...values: Array<string | false | null | undefined>) {
@@ -54,6 +60,12 @@ function App() {
         label: "Mesa Ayuda ONT",
         description: "Plantilla tecnica",
         icon: <Copy className="h-4 w-4" />,
+      },
+      {
+        id: "care",
+        label: "Resumen CARE",
+        description: "Resumen de cliente",
+        icon: <ClipboardList className="h-4 w-4" />,
       },
       {
         id: "notes",
@@ -166,6 +178,7 @@ function App() {
           >
             {activeView === "olt" ? <LazyOltCommandsView onToast={notify} /> : null}
             {activeView === "mesaOnt" ? <LazyMesaAyudaOntView onToast={notify} /> : null}
+            {activeView === "care" ? <LazyResumenCareView onToast={notify} /> : null}
             {activeView === "notes" ? <LazyNotesView onToast={notify} /> : null}
           </Suspense>
         </main>
