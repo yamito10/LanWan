@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+:root {
+  font-family:
+    "Inter", "Outfit", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  color: #1c1b1b;
+  background-color: #fcf9f8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 15% 4%, rgba(225, 224, 255, 0.7), transparent 30%),
+    radial-gradient(circle at 94% 12%, rgba(223, 245, 234, 0.68), transparent 28%),
+    #fcf9f8;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+textarea {
+  resize: vertical;
+}
+
+::selection {
+  background: #e1e0ff;
+  color: #07006c;
+}
+
+.app-shell {
+  min-height: 100vh;
+  color: #1c1b1b;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(225, 224, 255, 0.55), transparent 32%),
+    radial-gradient(circle at 92% 18%, rgba(223, 243, 255, 0.62), transparent 26%),
+    linear-gradient(180deg, #fcf9f8 0%, #f6f3f2 100%);
+}
+
+.field {
+  width: 100%;
+  border: 0;
+  border-radius: 1rem;
+  background-color: #f6f3f2;
+  color: #1c1b1b;
+  outline: none;
+  padding: 0.75rem 1rem;
+  box-shadow: inset 0 0 0 1px rgba(199, 196, 215, 0.35);
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.field:focus {
+  background-color: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px rgba(70, 72, 212, 0.32),
+    0 0 0 4px rgba(70, 72, 212, 0.1);
+}
+
+.field::placeholder {
+  color: #767586;
+}
+
+.app-shell section,
+.app-shell article {
+  color: #1c1b1b;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #c7c4d7 transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #c7c4d7;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #4648d4;
+}
+
+.view-fade-in {
+  animation: view-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
