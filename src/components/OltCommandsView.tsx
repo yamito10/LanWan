@@ -1,9 +1,19 @@
-import { Copy, Eraser, Hash, MapPin, Network, Search, Terminal } from "lucide-react";
+import {
+  ClipboardPaste,
+  Copy,
+  Eraser,
+  Hash,
+  MapPin,
+  Network,
+  Search,
+  Terminal,
+} from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import {
+  describeOltPaste,
   emptyOltInputs,
   flattenOltCommands,
   generateOltCommands,
@@ -56,12 +66,31 @@ export function OltCommandsView({ onToast }: { onToast: (message: string) => voi
 
       event.preventDefault();
       setInputs(parsed.inputs);
-      onToast("Datos OLT detectados desde el portapapeles.");
+      onToast(
+        parsed.found.length ? describeOltPaste(parsed.found) : "Datos OLT detectados desde el portapapeles.",
+      );
     }
 
     document.addEventListener("paste", handlePaste);
     return () => document.removeEventListener("paste", handlePaste);
   }, [inputs, onToast]);
+
+  async function pasteFromClipboard() {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      onToast("No pude leer el portapapeles. Permite el acceso o usa Ctrl+V.");
+      return;
+    }
+    if (!text.trim()) {
+      onToast("El portapapeles está vacío.");
+      return;
+    }
+    const parsed = parseOltPastedData(text, inputs);
+    if (parsed.updated) setInputs(parsed.inputs);
+    onToast(describeOltPaste(parsed.found));
+  }
 
   function updateInput(key: keyof OltInputs, value: string) {
     setInputs((current) => ({
@@ -90,12 +119,29 @@ export function OltCommandsView({ onToast }: { onToast: (message: string) => voi
             </p>
             <h3 className="mt-1 text-xl font-black text-[#1c1b1b]">Datos de entrada</h3>
             <p className="mt-2 text-xs font-medium leading-relaxed text-[#464554]">
-              Pega la IP, el SN y la posición directamente en la pantalla para autocompletar.
+              Usa "Pegar" o Ctrl+V con el bloque técnico para llenar SN, IP OLT y posición, o
+              escríbelos a mano.
             </p>
           </div>
-          <Badge variant={ready ? "success" : "warning"}>
-            {ready ? "Listo" : "Esperando"}
-          </Badge>
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <Badge variant={ready ? "success" : "warning"}>
+              {ready ? "Listo" : "Esperando"}
+            </Badge>
+            <button
+              aria-label="Pegar datos desde el portapapeles"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#c0c1ff] bg-[#e1e0ff] px-3 py-1 text-[#4648d4] transition hover:bg-[#c0c1ff] active:bg-[#b3b4f7] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#4648d4]/15"
+              onClick={pasteFromClipboard}
+              title="Leer el portapapeles y llenar SN, IP OLT y posición"
+              type="button"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" />
+              {/* El texto va en un span: la regla global "button { font: inherit }"
+                  ganaría a las clases de tamaño y grosor puestas en el botón. */}
+              <span className="text-[10px] font-black uppercase leading-4 tracking-wider">
+                Pegar
+              </span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 space-y-4">

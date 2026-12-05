@@ -113,38 +113,144 @@ export function generateOltCommands(inputs: OltInputs): GeneratedOltCommand[] {
   });
 }
 
+export type OltPasteField = "sn" | "ip" | "position";
+
+// Etiquetas del bloque técnico ("N° SERIE<TAB>4857...", "IP OLT<TAB>10.71.7.28",
+// "FRAME/SLOT/PUERTO/ONT ID<TAB>3/4/12/38"), comparadas sin acentos y en
+// minúsculas. Después de la etiqueta va tabulador, ":" o espacios.
+const LABEL_SEPARATOR = String.raw`(?:\s*[:=]\s*|\s+)`;
+const PASTE_LABELS: Array<{ field: OltPasteField; label: RegExp }> = [
+  {
+    field: "sn",
+    label: new RegExp(
+      String.raw`^(?:n\s*[°º.]?\s*o?\s*\.?\s*(?:de\s+)?serie|numero\s+de\s+serie|serie|sn|s\s*/\s*n)` +
+        LABEL_SEPARATOR,
+    ),
+  },
+  {
+    field: "position",
+    label: new RegExp(
+      String.raw`^(?:frame\s*/\s*slot\s*/\s*puerto\s*/\s*ont(?:\s*id)?|f\s*/\s*s\s*/\s*p\s*/\s*o(?:nt)?(?:\s*id)?|posicion(?:\s+de\s+la\s+ont)?)` +
+        LABEL_SEPARATOR,
+    ),
+  },
+  { field: "ip", label: new RegExp(String.raw`^ip\s+(?:de\s+(?:la\s+)?)?olt` + LABEL_SEPARATOR) },
+];
+
+const SN_IN_TEXT = /\b([0-9A-F]{16}|[A-Z]{4}[0-9A-F]{8})\b/i;
+const POSITION_IN_TEXT = /(?:^|[^\d/])(\d{1,2}\/\d{1,2}\/\d{1,2}\/\d{1,3})(?![\d/])/;
+const IP_IN_TEXT = /(?:^|[^\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])/;
+
+function isValidIpv4(value: string) {
+  return value.split(".").every((part) => Number(part) <= 255);
+}
+
+function foldLabelText(line: string) {
+  return line
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^[\s*•·>-]+/, "");
+}
+
+function readLabeledLine(line: string): { field: OltPasteField; value: string } | null {
+  const folded = foldLabelText(line);
+  for (const { field, label } of PASTE_LABELS) {
+    const match = folded.match(label);
+    if (!match) continue;
+    // El valor se toma del texto original (mismo largo que el normalizado
+    // salvo las viñetas iniciales, que se quitan igual).
+    const rest = line.replace(/^[\s*•·>-]+/, "").slice(match[0].length);
+    if (field === "sn") {
+      const sn = rest.match(SN_IN_TEXT)?.[1];
+      return sn ? { field, value: sn.toUpperCase() } : null;
+    }
+    if (field === "position") {
+      const position = rest.match(POSITION_IN_TEXT)?.[1];
+      return position ? { field, value: position } : null;
+    }
+    const ip = rest.match(IP_IN_TEXT)?.[1];
+    return ip && isValidIpv4(ip) ? { field, value: ip } : null;
+  }
+  return null;
+}
+
+/**
+ * Lee lo pegado y detecta IP de OLT, SN y posición. Entiende el bloque técnico
+ * con etiquetas y, como antes, líneas sueltas con solo el SN, la IP o la
+ * posición. Solo cambia los campos que encuentra; el resto queda igual.
+ */
 export function parseOltPastedData(text: string, current: OltInputs) {
   const next = { ...current };
-  let updated = false;
+  const found = new Set<OltPasteField>();
+  const labeledFound = new Set<OltPasteField>();
   const lines = text
+    .replace(/[\u00a0\u2007\u202f]/g, " ")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
 
   lines.forEach((line) => {
+    const labeled = readLabeledLine(line);
+    if (labeled) {
+      // En el bloque gana la primera etiqueta de cada dato.
+      if (labeledFound.has(labeled.field)) return;
+      labeledFound.add(labeled.field);
+      found.add(labeled.field);
+      if (labeled.field === "sn") next.sn = labeled.value;
+      else if (labeled.field === "position") next.position = labeled.value;
+      else next.ip = labeled.value;
+      return;
+    }
+
+    // Líneas sueltas sin etiqueta (comportamiento original).
     if (/^[0-9A-F]{16}$/i.test(line)) {
+      if (labeledFound.has("sn")) return;
       next.sn = line.toUpperCase();
-      updated = true;
+      found.add("sn");
       return;
     }
 
     if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(line)) {
+      if (labeledFound.has("ip")) return;
       if (next.ip && next.ip !== line) {
         next.clientIp = line;
       } else {
         next.ip = line;
+        found.add("ip");
       }
-      updated = true;
       return;
     }
 
     if (/^\d{1,2}\/\d{1,2}\/\d{1,2}\/\d{1,3}$/.test(line)) {
+      if (labeledFound.has("position")) return;
       next.position = line;
-      updated = true;
+      found.add("position");
     }
   });
 
-  return { inputs: next, updated };
+  const updated = found.size > 0 || next.clientIp !== current.clientIp;
+  return { inputs: next, updated, found: [...found] };
+}
+
+const pasteFieldLabels: Record<OltPasteField, string> = {
+  sn: "SN",
+  ip: "IP OLT",
+  position: "posición",
+};
+
+function joinSpanish(items: string[]) {
+  return items.length > 1 ? `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}` : items[0];
+}
+
+/** Mensaje para el aviso después de pegar. */
+export function describeOltPaste(found: OltPasteField[]) {
+  const order: OltPasteField[] = ["sn", "ip", "position"];
+  const got = order.filter((field) => found.includes(field)).map((field) => pasteFieldLabels[field]);
+  const missing = order.filter((field) => !found.includes(field)).map((field) => pasteFieldLabels[field]);
+  if (!got.length) return "No encontré SN, IP OLT ni posición en lo pegado.";
+  if (!missing.length) return "SN, IP OLT y posición detectados.";
+  return `Detectados: ${joinSpanish(got)}. No encontré: ${joinSpanish(missing)}.`;
 }
 
 export function flattenOltCommands(commands: GeneratedOltCommand[]) {
