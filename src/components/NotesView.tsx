@@ -53,20 +53,6 @@ function findToneLabel(tone: NoteTone) {
   return noteTones.find((item) => item.id === tone)?.label ?? "Nota";
 }
 
-function getMexicoCentralParts(date = new Date()) {
-  return new Intl.DateTimeFormat("es-MX", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "America/Mexico_City",
-  }).formatToParts(date);
-}
-
-function getMexicoCentralHour(date = new Date()) {
-  const hour = getMexicoCentralParts(date).find((part) => part.type === "hour")?.value ?? "0";
-  return Number(hour);
-}
-
 function getMexicoCentralTime(date = new Date()) {
   return new Intl.DateTimeFormat("es-MX", {
     hour: "2-digit",
@@ -74,13 +60,6 @@ function getMexicoCentralTime(date = new Date()) {
     hour12: false,
     timeZone: "America/Mexico_City",
   }).format(date);
-}
-
-function getGreeting(date = new Date()) {
-  const hour = getMexicoCentralHour(date);
-  if (hour < 12) return "Buenos días Raúl.";
-  if (hour < 19) return "Buenas tardes Raúl.";
-  return "Buenas noches Raúl.";
 }
 
 export function NotesView({ onToast }: { onToast: (message: string) => void }) {
@@ -231,11 +210,8 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
       <div className="mx-auto max-w-[1240px]">
         <header className="flex flex-col gap-6 pb-12 xl:flex-row xl:items-end xl:justify-between">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:gap-10">
-            <div>
-              <h2 className="text-5xl font-black leading-tight tracking-tight text-[#1c1b1b] md:text-6xl">
-                {getGreeting(clockDate)}
-              </h2>
-              <p className="mt-3 text-lg font-medium text-[#464554]">
+            <div className="lg:w-[13.5rem] lg:shrink-0">
+              <p className="text-lg font-medium text-[#464554]">
                 {notes.length
                   ? `Tienes ${notes.length} notas listas para consulta.`
                   : "Crea tu primera nota operativa para tenerla a la mano."}
