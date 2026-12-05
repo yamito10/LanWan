@@ -24,12 +24,14 @@ const commandDefinitions = [
   { id: "mac_address_ont", title: "MAC Address del Puerto", template: "display mac-address port {{dato}}" },
   { id: "ont_info_summary", title: "Resumen de Info ONT", template: "display ont info summary {{dato}}" },
   { id: "ont_learned_mac", title: "MACs Aprendidas", template: "display ont-learned-mac {{dato}}" },
+  { id: "arp_port_ont", title: "ARP del Puerto", template: "display arp port {{dato}}" },
   { id: "duplicidad_ip", title: "Duplicidad IP", template: "display arp all | include {{dato}}" },
   { id: "gpon_interface", title: "Interfaz GPON", template: "interface GPON {{dato}}" },
   { id: "ont_traffic", title: "Tráfico ONT", template: "display ont traffic {{dato}}" },
   { id: "ont_register_info", title: "Info de Registro", template: "display ont register-info {{dato}}" },
   { id: "ont_optical_info", title: "Niveles Ópticos", template: "display ONT optical-info {{dato}}" },
   { id: "ont_port_state_eth", title: "Estado de Puertos ETH", template: "display ont port state {{dato}} eth-port all" },
+  { id: "ont_port_attribute_eth", title: "Atributos de Puertos ETH", template: "display ont port attribute {{dato}} eth" },
   { id: "ont_wlan_info", title: "Información WLAN", template: "display ont wlan-info {{dato}}" },
   { id: "ont_wan_info", title: "Información WAN", template: "display ont wan-info {{dato}}" },
   { id: "ont_port_state_pots", title: "Estado de Puertos POTS", template: "display ont port state {{dato}} pots-port all" },
@@ -53,6 +55,11 @@ function extractFirstThreeAndLastWithSpace(position: string) {
 function extractPortOntId(position: string) {
   const parts = position.split("/");
   return parts.length >= 4 ? `${parts[0]}/${parts[1]}/${parts[2]} ont ${parts[3]}` : position;
+}
+
+function extractPortOntIdUpper(position: string) {
+  const parts = position.split("/");
+  return parts.length >= 4 ? `${parts[0]}/${parts[1]}/${parts[2]} ONT ${parts[3]}` : position;
 }
 
 function extractFirstThreeParts(position: string) {
@@ -84,12 +91,14 @@ export function generateOltCommands(inputs: OltInputs): GeneratedOltCommand[] {
     mac_address_ont: extractPortOntId(position),
     ont_info_summary: extractFirstThreeParts(position),
     ont_learned_mac: extractFirstThreeAndLastWithSpace(position),
+    arp_port_ont: extractPortOntIdUpper(position),
     duplicidad_ip: clientIp,
     gpon_interface: extractGponPosition(position),
     ont_traffic: spaceSeparatedPosition,
     ont_register_info: spaceSeparatedPosition,
     ont_optical_info: spaceSeparatedPosition,
     ont_port_state_eth: spaceSeparatedPosition,
+    ont_port_attribute_eth: spaceSeparatedPosition,
     ont_wlan_info: spaceSeparatedPosition,
     ont_wan_info: spaceSeparatedPosition,
     ont_port_state_pots: spaceSeparatedPosition,
