@@ -1,4 +1,5 @@
 import {
+  CalendarCheck,
   ClipboardList,
   Copy,
   Network,
@@ -8,7 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
-type View = "olt" | "mesaOnt" | "care" | "notes";
+type View = "olt" | "mesaOnt" | "care" | "disponibilidad" | "notes";
 
 const viewLoaders = {
   olt: () =>
@@ -23,6 +24,10 @@ const viewLoaders = {
     import("./components/ResumenCareView").then((module) => ({
       default: module.ResumenCareView,
     })),
+  disponibilidad: () =>
+    import("./components/DisponibilidadView").then((module) => ({
+      default: module.DisponibilidadView,
+    })),
   notes: () =>
     import("./components/NotesView").then((module) => ({
       default: module.NotesView,
@@ -32,6 +37,7 @@ const viewLoaders = {
 const LazyOltCommandsView = lazy(viewLoaders.olt);
 const LazyMesaAyudaOntView = lazy(viewLoaders.mesaOnt);
 const LazyResumenCareView = lazy(viewLoaders.care);
+const LazyDisponibilidadView = lazy(viewLoaders.disponibilidad);
 const LazyNotesView = lazy(viewLoaders.notes);
 
 function classNames(...values: Array<string | false | null | undefined>) {
@@ -66,6 +72,12 @@ function App() {
         label: "Resumen CARE",
         description: "Resumen de cliente",
         icon: <ClipboardList className="h-4 w-4" />,
+      },
+      {
+        id: "disponibilidad",
+        label: "PL Disponibilidad",
+        description: "Fecha y turno",
+        icon: <CalendarCheck className="h-4 w-4" />,
       },
       {
         id: "notes",
@@ -179,6 +191,7 @@ function App() {
             {activeView === "olt" ? <LazyOltCommandsView onToast={notify} /> : null}
             {activeView === "mesaOnt" ? <LazyMesaAyudaOntView onToast={notify} /> : null}
             {activeView === "care" ? <LazyResumenCareView onToast={notify} /> : null}
+            {activeView === "disponibilidad" ? <LazyDisponibilidadView onToast={notify} /> : null}
             {activeView === "notes" ? <LazyNotesView onToast={notify} /> : null}
           </Suspense>
         </main>
