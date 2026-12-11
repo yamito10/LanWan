@@ -1,5 +1,5 @@
-import { Copy, Eraser, ScanText } from "lucide-react";
-import { type ChangeEvent, useMemo, useState } from "react";
+import { Copy, Eraser, Loader2, ScanText, Sparkles } from "lucide-react";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Card } from "./Card";
@@ -11,6 +11,7 @@ import {
   type ResumenCareData,
   type ResumenCareExtractField,
 } from "../lib/resumenCare";
+import { requestSolicitud } from "../lib/solicitudIa";
 
 async function copyText(text: string) {
   if (!text.trim()) return false;
@@ -63,12 +64,60 @@ function isExtractField(id: keyof ResumenCareData): id is ResumenCareExtractFiel
   return (RESUMEN_CARE_EXTRACT_FIELDS as string[]).includes(id);
 }
 
+/** Estado de la Solicitud generada con IA (Gemini). */
+type AiState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "done" }
+  | { status: "empty" }
+  | { status: "error"; message: string };
+
 export function ResumenCareView({ onToast }: { onToast: (message: string) => void }) {
   const [paste, setPaste] = useState("");
   const [data, setData] = useState<ResumenCareData>(emptyResumenCareData);
   // null = todavía no se ha extraído nada.
   const [found, setFound] = useState<ResumenCareExtractField[] | null>(null);
+  const [ai, setAi] = useState<AiState>({ status: "idle" });
+  const aiControllerRef = useRef<AbortController | null>(null);
   const summary = useMemo(() => buildResumenCare(data), [data]);
+
+  // Si se sale del menú mientras la IA trabaja, se cancela la petición.
+  useEffect(() => () => aiControllerRef.current?.abort(), []);
+
+  function cancelAi() {
+    aiControllerRef.current?.abort();
+    aiControllerRef.current = null;
+  }
+
+  /**
+   * Pide a Gemini el título de la Solicitud y lo pone en ese campo. Solo toca
+   * la Solicitud; si falla o no hay resultado, se queda lo que ya tenía.
+   */
+  async function generateSolicitud(text: string) {
+    cancelAi();
+    if (!text.trim()) return;
+    const controller = new AbortController();
+    aiControllerRef.current = controller;
+    setAi({ status: "loading" });
+    try {
+      const solicitud = await requestSolicitud(text, controller.signal);
+      if (controller.signal.aborted) return;
+      if (solicitud) {
+        setData((current) => ({ ...current, falla: solicitud }));
+        setAi({ status: "done" });
+      } else {
+        setAi({ status: "empty" });
+      }
+    } catch (caught) {
+      if (controller.signal.aborted) return;
+      setAi({
+        status: "error",
+        message: caught instanceof Error ? caught.message : "Error desconocido.",
+      });
+    } finally {
+      if (aiControllerRef.current === controller) aiControllerRef.current = null;
+    }
+  }
 
   function extract(text: string) {
     if (!text.trim()) {
@@ -80,6 +129,8 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
     // de un cliente anterior en los que no vienen en el texto nuevo.
     setData((current) => ({ ...current, ...result.values }));
     setFound(result.found);
+    // La Solicitud se completa con IA a partir del mismo texto.
+    void generateSolicitud(text);
     onToast(
       result.found.length
         ? `${result.found.length} de 5 datos extraídos.`
@@ -95,10 +146,17 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
   }
 
   function updateField(id: keyof ResumenCareData, value: string) {
+    // Si se escribe la Solicitud a mano, la IA ya no la reemplaza.
+    if (id === "falla" && ai.status !== "idle") {
+      cancelAi();
+      setAi({ status: "idle" });
+    }
     setData((current) => ({ ...current, [id]: value }));
   }
 
   function clearAll() {
+    cancelAi();
+    setAi({ status: "idle" });
     setPaste("");
     setData(emptyResumenCareData);
     setFound(null);
@@ -114,7 +172,16 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
     onToast(copied ? "Resumen CARE copiado." : "No pude copiar el resumen.");
   }
 
-  const missing = found ? RESUMEN_CARE_EXTRACT_FIELDS.filter((field) => !found.includes(field)) : [];
+  // La Solicitud cuenta como encontrada si la llenó la IA (o mientras la genera).
+  const aiFillsSolicitud = ai.status === "done" || ai.status === "loading";
+  const foundCount = found
+    ? found.length + (ai.status === "done" && !found.includes("falla") ? 1 : 0)
+    : 0;
+  const missing = found
+    ? RESUMEN_CARE_EXTRACT_FIELDS.filter(
+        (field) => !found.includes(field) && !(field === "falla" && aiFillsSolicitud),
+      )
+    : [];
 
   return (
     <div className="view-fade-in grid gap-6 xl:grid-cols-[420px_1fr]">
@@ -131,7 +198,7 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
             </p>
           </div>
           <Badge variant={found === null ? "neutral" : missing.length ? "warning" : "success"}>
-            {found === null ? "Pendiente" : `${found.length}/5`}
+            {found === null ? "Pendiente" : `${foundCount}/5`}
           </Badge>
         </div>
 
@@ -170,6 +237,20 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
 
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           {fields.map((field) => {
+            if (field.id === "falla") {
+              return (
+                <SolicitudField
+                  ai={ai}
+                  canGenerate={Boolean(paste.trim())}
+                  extracted={found?.includes("falla") ?? null}
+                  key={field.id}
+                  label={field.label}
+                  onChange={(value) => updateField("falla", value)}
+                  onGenerate={() => void generateSolicitud(paste)}
+                  value={data.falla}
+                />
+              );
+            }
             const status =
               found !== null && isExtractField(field.id)
                 ? found.includes(field.id)
@@ -216,6 +297,89 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
           </Button>
         </div>
       </Card>
+    </div>
+  );
+}
+
+function SolicitudField({
+  ai,
+  canGenerate,
+  extracted,
+  label,
+  onChange,
+  onGenerate,
+  value,
+}: {
+  ai: AiState;
+  canGenerate: boolean;
+  /** null = todavía no se extrae; true/false = la encontró la extracción normal. */
+  extracted: boolean | null;
+  label: string;
+  onChange: (value: string) => void;
+  onGenerate: () => void;
+  value: string;
+}) {
+  const loading = ai.status === "loading";
+  return (
+    <div className="block sm:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label
+          className="flex items-center gap-2 text-xs font-black tracking-wide text-[#464554]"
+          htmlFor="resumen-care-solicitud"
+        >
+          {label}
+          {loading ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#e1e0ff] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#4648d4]">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Generando con IA
+            </span>
+          ) : ai.status === "done" ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#e1e0ff] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#4648d4]">
+              <Sparkles className="h-3 w-3" />
+              IA
+            </span>
+          ) : extracted === true ? (
+            <span className="rounded-full bg-[#dff5ea] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#14532d]">
+              Detectado
+            </span>
+          ) : extracted === false ? (
+            <span className="rounded-full bg-[#fff3cd] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#7c4a03]">
+              No encontrado
+            </span>
+          ) : null}
+        </label>
+        <button
+          aria-label="Generar la Solicitud con IA"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#c0c1ff] bg-[#e1e0ff] px-3 py-1 text-[#4648d4] transition hover:bg-[#c0c1ff] active:bg-[#b3b4f7] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#4648d4]/15 disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={!canGenerate || loading}
+          onClick={onGenerate}
+          title="Volver a generar la Solicitud con IA a partir del texto base"
+          type="button"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {/* El texto va en un span: la regla global "button { font: inherit }"
+              ganaría a las clases de tamaño y grosor puestas en el botón. */}
+          <span className="text-[10px] font-black uppercase leading-4 tracking-wider">
+            Generar con IA
+          </span>
+        </button>
+      </div>
+      <input
+        className="field mt-2 h-10 px-3.5 text-sm"
+        id="resumen-care-solicitud"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={loading ? "Generando con IA…" : "Ej: Sin navegación por wifi"}
+        value={value}
+      />
+      {ai.status === "error" ? (
+        <p className="mt-2 text-xs font-bold text-[#93000a]" role="alert">
+          No se pudo generar con IA: {ai.message} Escríbela a mano.
+        </p>
+      ) : ai.status === "empty" ? (
+        <p className="mt-2 text-xs font-bold text-[#7c4a03]">
+          La IA no encontró una falla técnica en el texto. Escríbela a mano.
+        </p>
+      ) : null}
     </div>
   );
 }
