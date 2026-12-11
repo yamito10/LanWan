@@ -3,13 +3,14 @@ import {
   ClipboardList,
   Copy,
   Network,
+  SpellCheck,
   StickyNote,
   Terminal,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
-type View = "olt" | "mesaOnt" | "care" | "disponibilidad" | "notes";
+type View = "olt" | "mesaOnt" | "care" | "disponibilidad" | "corrector" | "notes";
 
 const viewLoaders = {
   olt: () =>
@@ -28,6 +29,10 @@ const viewLoaders = {
     import("./components/DisponibilidadView").then((module) => ({
       default: module.DisponibilidadView,
     })),
+  corrector: () =>
+    import("./components/CorrectorView").then((module) => ({
+      default: module.CorrectorView,
+    })),
   notes: () =>
     import("./components/NotesView").then((module) => ({
       default: module.NotesView,
@@ -38,6 +43,7 @@ const LazyOltCommandsView = lazy(viewLoaders.olt);
 const LazyMesaAyudaOntView = lazy(viewLoaders.mesaOnt);
 const LazyResumenCareView = lazy(viewLoaders.care);
 const LazyDisponibilidadView = lazy(viewLoaders.disponibilidad);
+const LazyCorrectorView = lazy(viewLoaders.corrector);
 const LazyNotesView = lazy(viewLoaders.notes);
 
 function classNames(...values: Array<string | false | null | undefined>) {
@@ -78,6 +84,12 @@ function App() {
         label: "PL Disponibilidad",
         description: "Fecha y turno",
         icon: <CalendarCheck className="h-4 w-4" />,
+      },
+      {
+        id: "corrector",
+        label: "Corrector",
+        description: "Ortografia y redaccion",
+        icon: <SpellCheck className="h-4 w-4" />,
       },
       {
         id: "notes",
@@ -192,6 +204,7 @@ function App() {
             {activeView === "mesaOnt" ? <LazyMesaAyudaOntView onToast={notify} /> : null}
             {activeView === "care" ? <LazyResumenCareView onToast={notify} /> : null}
             {activeView === "disponibilidad" ? <LazyDisponibilidadView onToast={notify} /> : null}
+            {activeView === "corrector" ? <LazyCorrectorView onToast={notify} /> : null}
             {activeView === "notes" ? <LazyNotesView onToast={notify} /> : null}
           </Suspense>
         </main>
