@@ -2,12 +2,12 @@ import {
   CalendarCheck,
   ClipboardList,
   Copy,
-  Network,
   SpellCheck,
   StickyNote,
   Terminal,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { LanWanLogo } from "./components/LanWanLogo";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
 type View = "olt" | "mesaOnt" | "care" | "disponibilidad" | "corrector" | "notes";
@@ -130,16 +130,14 @@ function App() {
       <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1500px] flex-col gap-0 lg:flex-row lg:p-6">
         <aside className="border-b border-white/80 bg-white/70 p-5 shadow-[0_10px_30px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:sticky lg:top-6 lg:h-[calc(100vh-48px)] lg:w-[290px] lg:shrink-0 lg:rounded-[2rem] lg:border">
           <div className="relative flex items-start justify-between gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#4648d4] text-[#ffffff] shadow-[0_10px_30px_rgba(70,72,212,0.28)]">
-              <Network className="h-5 w-5" />
-            </div>
+            <LanWanLogo className="h-12 w-12 shrink-0 drop-shadow-[0_10px_18px_rgba(47,46,190,0.3)]" />
             <div className="min-w-0 flex-1">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#4648d4]">
                   NOC Toolkit
                 </p>
                 <h1 className="flex items-center gap-2 text-lg font-black tracking-tight text-[#1c1b1b]">
-                  LANWAN By RC
+                  LanWan
                   <span className="rounded-full bg-[#e1e0ff] px-2.5 py-0.5 font-mono text-xs font-black text-[#07006c]">
                     v2.0
                   </span>
