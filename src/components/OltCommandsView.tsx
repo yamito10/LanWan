@@ -2,13 +2,9 @@ import {
   ClipboardPaste,
   Copy,
   Eraser,
-  Hash,
-  MapPin,
-  Network,
-  Search,
   Terminal,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Card } from "./Card";
@@ -146,28 +142,24 @@ export function OltCommandsView({ onToast }: { onToast: (message: string) => voi
 
         <div className="mt-6 space-y-4">
           <OltField
-            icon={<Network className="h-4 w-4" />}
             label="IP de OLT"
             onChange={(value) => updateInput("ip", value)}
             placeholder="Ej: 10.20.30.40"
             value={inputs.ip}
           />
           <OltField
-            icon={<Hash className="h-4 w-4" />}
             label="Serial Number (SN)"
             onChange={(value) => updateInput("sn", value)}
             placeholder="16 caracteres hexadecimales"
             value={inputs.sn}
           />
           <OltField
-            icon={<MapPin className="h-4 w-4" />}
             label="Posición F/S/P/O"
             onChange={(value) => updateInput("position", value)}
             placeholder="Ej: 0/1/2/30"
             value={inputs.position}
           />
           <OltField
-            icon={<Search className="h-4 w-4" />}
             label="IP a verificar (duplicidad)"
             onChange={(value) => updateInput("clientIp", value)}
             placeholder="Ej: 192.168.1.50"
@@ -253,13 +245,11 @@ export function OltCommandsView({ onToast }: { onToast: (message: string) => voi
 }
 
 function OltField({
-  icon,
   label,
   placeholder,
   value,
   onChange,
 }: {
-  icon: ReactNode;
   label: string;
   placeholder: string;
   value: string;
@@ -268,17 +258,12 @@ function OltField({
   return (
     <label className="block">
       <span className="text-xs font-black tracking-wide text-[#464554]">{label}</span>
-      <span className="relative mt-2 block">
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4648d4]/70">
-          {icon}
-        </span>
-        <input
-          className="field h-11 pl-10 pr-3.5"
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder}
-          value={value}
-        />
-      </span>
+      <input
+        className="field field-strong mt-2 h-11"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        value={value}
+      />
     </label>
   );
 }

@@ -85,6 +85,15 @@ textarea {
   color: #767586;
 }
 
+/* Dato capturado más visible (el placeholder se queda normal). */
+.field-strong {
+  font-weight: 600;
+}
+
+.field-strong::placeholder {
+  font-weight: 400;
+}
+
 .app-shell section,
 .app-shell article {
   color: #1c1b1b;
