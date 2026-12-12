@@ -1,13 +1,6 @@
-import {
-  CalendarCheck,
-  ClipboardList,
-  Copy,
-  SpellCheck,
-  StickyNote,
-  Terminal,
-} from "lucide-react";
-import type { ReactNode } from "react";
 import { LanWanLogo } from "./components/LanWanLogo";
+import { MenuIcon } from "./components/MenuIcon";
+import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
 type View = "olt" | "mesaOnt" | "care" | "disponibilidad" | "corrector" | "notes";
@@ -58,44 +51,37 @@ function App() {
     id: View;
     label: string;
     description: string;
-    icon: ReactNode;
   }>>(
     () => [
       {
         id: "olt",
         label: "Comandos OLT",
         description: "Diagnostico Huawei",
-        icon: <Terminal className="h-4 w-4" />,
       },
       {
         id: "mesaOnt",
         label: "Mesa Ayuda ONT",
         description: "Plantilla tecnica",
-        icon: <Copy className="h-4 w-4" />,
       },
       {
         id: "care",
         label: "Resumen CARE",
         description: "Resumen de cliente",
-        icon: <ClipboardList className="h-4 w-4" />,
       },
       {
         id: "disponibilidad",
         label: "PL Disponibilidad",
         description: "Fecha y turno",
-        icon: <CalendarCheck className="h-4 w-4" />,
       },
       {
         id: "corrector",
         label: "Corrector",
         description: "Ortografia y redaccion",
-        icon: <SpellCheck className="h-4 w-4" />,
       },
       {
         id: "notes",
         label: "Notas",
         description: "Tablero visual",
-        icon: <StickyNote className="h-4 w-4" />,
       },
     ],
     [],
@@ -159,16 +145,15 @@ function App() {
                 onClick={() => changeView(item.id)}
                 type="button"
               >
-                <span
+                <MenuIcon
                   className={classNames(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition",
+                    "h-9 w-9 shrink-0 transition duration-200",
                     activeView === item.id
-                      ? "bg-[#4648d4] text-[#ffffff]"
-                      : "bg-[#f6f3f2] text-[#767586] group-hover:text-[#4648d4]",
+                      ? "drop-shadow-[0_6px_12px_rgba(47,46,190,0.35)]"
+                      : "group-hover:-translate-y-px group-hover:drop-shadow-[0_6px_12px_rgba(47,46,190,0.25)]",
                   )}
-                >
-                  {item.icon}
-                </span>
+                  name={item.id}
+                />
                 <span className="min-w-0">
                   <span className="block text-sm font-black">{item.label}</span>
                   <span className="block truncate text-[10px] font-black uppercase tracking-wider opacity-55">
