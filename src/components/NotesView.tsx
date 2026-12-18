@@ -366,7 +366,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
   return (
     <div className="view-fade-in -mx-5 -my-6 min-h-[calc(100vh-48px)] bg-[#fcf9f8] px-5 py-8 text-[#1c1b1b] lg:-mx-8 lg:px-10">
       <div className="mx-auto max-w-[1240px]">
-        <header className="flex flex-col gap-6 pb-12 xl:flex-row xl:items-end xl:justify-between">
+        <header className="flex flex-col gap-6 pb-12 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:gap-10">
             <div className="lg:w-[13.5rem] lg:shrink-0">
               <p className="text-lg font-medium text-[#464554]">
