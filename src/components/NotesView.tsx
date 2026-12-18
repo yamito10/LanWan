@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   Check,
+  Copy,
   Edit3,
   Filter,
   Lock,
@@ -77,6 +78,24 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+/** Copia al portapapeles; si el navegador no deja, usa el método clásico. */
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return copied;
+  }
+}
+
 function getMexicoCentralTime(date = new Date()) {
   return new Intl.DateTimeFormat("es-MX", {
     hour: "2-digit",
@@ -97,6 +116,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
     wereLocalNotesImported() ? [] : loadNotes(),
   );
   const [importing, setImporting] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<NoteDraft>(emptyNoteDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -283,6 +303,18 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
       onToast(errorMessage(error, "No se pudieron subir las notas."));
     } finally {
       setImporting(false);
+    }
+  }
+
+  // Copia todo el contenido de la nota (o el título si no tiene contenido).
+  async function copyNote(note: Note) {
+    const text = note.body.trim() ? note.body : note.title;
+    if (await copyText(text)) {
+      setCopiedId(note.id);
+      window.setTimeout(() => setCopiedId((current) => (current === note.id ? null : current)), 1500);
+      onToast("Nota copiada.");
+    } else {
+      onToast("No se pudo copiar la nota.");
     }
   }
 
@@ -552,8 +584,8 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                 </p>
               </div>
 
-              {isAdmin ? (
               <div className="relative mt-8 flex items-center justify-between gap-3">
+                {isAdmin ? (
                 <button
                   className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-[#464554] transition hover:text-[#4648d4]"
                   onClick={(event) => {
@@ -565,8 +597,32 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   <Pin className="h-4 w-4" />
                   <span className="text-xs font-black">{note.pinned ? "Fijada" : "Fijar"}</span>
                 </button>
+                ) : (
+                  <span />
+                )}
 
                 <div className="flex items-center gap-1 opacity-75 transition group-hover:opacity-100">
+                  <button
+                    aria-label="Copiar nota"
+                    className={[
+                      "inline-flex h-9 items-center gap-1.5 rounded-full px-3 transition",
+                      copiedId === note.id
+                        ? "bg-[#dff5ea] text-[#14532d]"
+                        : "text-[#464554] hover:bg-[#e1e0ff] hover:text-[#4648d4]",
+                    ].join(" ")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void copyNote(note);
+                    }}
+                    onDoubleClick={(event) => event.stopPropagation()}
+                    title="Copiar el contenido de la nota"
+                    type="button"
+                  >
+                    {copiedId === note.id ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    <span className="text-xs font-black">{copiedId === note.id ? "Copiada" : "Copiar"}</span>
+                  </button>
+                  {isAdmin ? (
+                  <>
                   <button
                     aria-label="Editar nota"
                     className="rounded-full p-2.5 text-[#464554] transition hover:bg-[#e1e0ff] hover:text-[#4648d4]"
@@ -589,9 +645,10 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                  </>
+                  ) : null}
                 </div>
               </div>
-              ) : null}
             </article>
           ))}
 
