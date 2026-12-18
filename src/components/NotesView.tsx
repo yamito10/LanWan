@@ -3,27 +3,45 @@ import {
   Check,
   Edit3,
   Filter,
+  Lock,
+  LogOut,
   Pin,
   Plus,
   Search,
+  ShieldCheck,
   SortDesc,
   Star,
   Trash2,
+  UploadCloud,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   createNote,
   emptyNoteDraft,
   loadNotes,
   noteToDraft,
   noteTones,
-  saveNotes,
   updateNote,
   type Note,
   type NoteDraft,
   type NoteTone,
 } from "../lib/notes";
+import {
+  checkIsAdmin,
+  deleteNoteById,
+  fetchNotes,
+  insertNote,
+  markLocalNotesImported,
+  onSessionChange,
+  saveNote,
+  signIn,
+  signOut,
+  subscribeToNotes,
+  upsertNotes,
+  wereLocalNotesImported,
+} from "../lib/notesDb";
 
 type SortMode = "manual" | "updated" | "created" | "title";
 type FilterMode = "all" | NoteTone | "pinned";
@@ -53,6 +71,12 @@ function findToneLabel(tone: NoteTone) {
   return noteTones.find((item) => item.id === tone)?.label ?? "Nota";
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
 function getMexicoCentralTime(date = new Date()) {
   return new Intl.DateTimeFormat("es-MX", {
     hour: "2-digit",
@@ -63,7 +87,16 @@ function getMexicoCentralTime(date = new Date()) {
 }
 
 export function NotesView({ onToast }: { onToast: (message: string) => void }) {
-  const [notes, setNotes] = useState<Note[]>(() => loadNotes());
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState("");
+  const [session, setSession] = useState<Session | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [localNotes, setLocalNotes] = useState<Note[]>(() =>
+    wereLocalNotesImported() ? [] : loadNotes(),
+  );
+  const [importing, setImporting] = useState(false);
   const [draft, setDraft] = useState<NoteDraft>(emptyNoteDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -75,9 +108,55 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
+  const reloadNotes = useCallback(async () => {
+    try {
+      const next = await fetchNotes();
+      setNotes(next);
+      setLoadState("ready");
+      setLoadError("");
+    } catch (error) {
+      setLoadError(errorMessage(error, "No se pudieron cargar las notas."));
+      setLoadState((current) => (current === "ready" ? "ready" : "error"));
+    }
+  }, []);
+
+  // Carga inicial + cambios en vivo de cualquier administrador.
   useEffect(() => {
-    saveNotes(notes);
-  }, [notes]);
+    let timer: number | undefined;
+    const initial = window.setTimeout(() => void reloadNotes(), 0);
+    const unsubscribe = subscribeToNotes(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void reloadNotes(), 250);
+    });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reloadNotes();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearTimeout(timer);
+      unsubscribe();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [reloadNotes]);
+
+  // Sesión del administrador (se conserva en este navegador).
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = onSessionChange((next) => {
+      // Fuera del callback de Supabase para no bloquear su cola de sesión.
+      window.setTimeout(async () => {
+        const admin = next ? await checkIsAdmin() : false;
+        if (!active) return;
+        setSession(next);
+        setIsAdmin(admin);
+      }, 0);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     const interval = window.setInterval(() => setClockDate(new Date()), 1000);
@@ -123,24 +202,36 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
     setDraft(emptyNoteDraft);
   }
 
+  // Aplica el cambio en pantalla de inmediato y lo guarda en Supabase.
+  // Si falla, avisa y vuelve a cargar lo que realmente hay en la base.
+  function persist(action: () => Promise<void>, success?: string) {
+    action()
+      .then(() => {
+        if (success) onToast(success);
+      })
+      .catch((error: unknown) => {
+        onToast(errorMessage(error, "No se pudo guardar el cambio."));
+        void reloadNotes();
+      });
+  }
+
   function submitNote() {
+    if (!isAdmin) return;
     if (!draft.title.trim() && !draft.body.trim()) {
       onToast("Agrega titulo o contenido para guardar la nota.");
       return;
     }
 
     if (editingNote) {
-      setNotes((current) =>
-        current.map((note) => (note.id === editingNote.id ? updateNote(note, draft) : note)),
-      );
-      onToast("Nota actualizada.");
+      const updated = updateNote(editingNote, draft);
+      setNotes((current) => current.map((note) => (note.id === updated.id ? updated : note)));
+      persist(() => saveNote(updated), "Nota actualizada.");
     } else {
-      setNotes((current) => {
-        const minOrder = Math.min(0, ...current.map((note) => note.order));
-        return [{ ...createNote(draft), order: minOrder - 1 }, ...current];
-      });
+      const minOrder = Math.min(0, ...notes.map((note) => note.order));
+      const created = { ...createNote(draft), order: minOrder - 1 };
+      setNotes((current) => [created, ...current]);
       setSortMode("manual");
-      onToast("Nota agregada.");
+      persist(() => insertNote(created), "Nota agregada.");
     }
 
     closeComposer();
@@ -154,24 +245,60 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
   }
 
   function deleteNote(id: string) {
+    if (!isAdmin) return;
+    if (!window.confirm("¿Eliminar esta nota? Se borrará para todo el equipo.")) return;
     setNotes((current) => current.filter((note) => note.id !== id));
     if (editingId === id) closeComposer();
     if (viewingId === id) setViewingId(null);
-    onToast("Nota eliminada.");
+    persist(() => deleteNoteById(id), "Nota eliminada.");
   }
 
   function togglePinned(note: Note) {
-    setNotes((current) =>
-      current.map((item) =>
-        item.id === note.id
-          ? { ...item, pinned: !item.pinned, updatedAt: new Date().toISOString() }
-          : item,
-      ),
-    );
+    if (!isAdmin) return;
+    const updated = { ...note, pinned: !note.pinned, updatedAt: new Date().toISOString() };
+    setNotes((current) => current.map((item) => (item.id === note.id ? updated : item)));
+    persist(() => saveNote(updated));
+  }
+
+  async function importLocalNotes() {
+    if (!isAdmin || !localNotes.length) return;
+    setImporting(true);
+    try {
+      const maxOrder = Math.max(0, ...notes.map((note) => note.order));
+      const prepared = [...localNotes]
+        .sort((a, b) => a.order - b.order)
+        .map((note, index) => ({
+          ...note,
+          id: uuidPattern.test(note.id) ? note.id : crypto.randomUUID(),
+          title: note.title.trim().slice(0, 300) || "Nota sin titulo",
+          body: note.body.slice(0, 20000),
+          order: maxOrder + 1 + index,
+        }));
+      await upsertNotes(prepared, { ignoreExisting: true });
+      markLocalNotesImported();
+      setLocalNotes([]);
+      onToast(`${prepared.length} notas subidas para todo el equipo.`);
+      await reloadNotes();
+    } catch (error) {
+      onToast(errorMessage(error, "No se pudieron subir las notas."));
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function dismissLocalNotes() {
+    markLocalNotesImported();
+    setLocalNotes([]);
+  }
+
+  async function logout() {
+    await signOut();
+    closeComposer();
+    onToast("Sesión cerrada.");
   }
 
   function reorderNotes(targetId: string) {
-    if (!draggingId || draggingId === targetId) return;
+    if (!isAdmin || !draggingId || draggingId === targetId) return;
     const visibleIds = filteredNotes.map((note) => note.id);
     const draggedVisibleIndex = visibleIds.indexOf(draggingId);
     const targetVisibleIndex = visibleIds.indexOf(targetId);
@@ -180,24 +307,23 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
     const [movedId] = visibleIds.splice(draggedVisibleIndex, 1);
     visibleIds.splice(targetVisibleIndex, 0, movedId);
 
-    setNotes((current) => {
-      const byId = new Map(current.map((note) => [note.id, note]));
-      const visibleSet = new Set(visibleIds);
-      const movedVisibleNotes = visibleIds
-        .map((id) => byId.get(id))
-        .filter((note): note is Note => Boolean(note));
-      const hiddenNotes = current
-        .filter((note) => !visibleSet.has(note.id))
-        .sort((a, b) => a.order - b.order);
+    const byId = new Map(notes.map((note) => [note.id, note]));
+    const visibleSet = new Set(visibleIds);
+    const movedVisibleNotes = visibleIds
+      .map((id) => byId.get(id))
+      .filter((note): note is Note => Boolean(note));
+    const hiddenNotes = notes
+      .filter((note) => !visibleSet.has(note.id))
+      .sort((a, b) => a.order - b.order);
+    const next = [...movedVisibleNotes, ...hiddenNotes].map((note, index) => ({
+      ...note,
+      order: index,
+    }));
+    const changed = next.filter((note) => byId.get(note.id)?.order !== note.order);
 
-      return [...movedVisibleNotes, ...hiddenNotes].map((note, index) => ({
-        ...note,
-        order: index,
-      }));
-    });
-
+    setNotes(next);
     setSortMode("manual");
-    onToast("Orden de notas actualizado.");
+    persist(() => upsertNotes(changed), "Orden de notas actualizado.");
   }
 
   function finishDrag() {
@@ -212,10 +338,57 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:gap-10">
             <div className="lg:w-[13.5rem] lg:shrink-0">
               <p className="text-lg font-medium text-[#464554]">
-                {notes.length
-                  ? `Tienes ${notes.length} notas listas para consulta.`
-                  : "Crea tu primera nota operativa para tenerla a la mano."}
+                {loadState === "loading"
+                  ? "Cargando notas del equipo..."
+                  : loadState === "error"
+                    ? "Sin conexión con las notas del equipo."
+                    : notes.length
+                    ? `Tienes ${notes.length} notas listas para consulta.`
+                    : isAdmin
+                      ? "Crea la primera nota operativa para el equipo."
+                      : "Aún no hay notas publicadas."}
               </p>
+              <div className="mt-4">
+                {isAdmin ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dff5ea] px-3 py-1 text-xs font-black text-[#14532d]">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Administrador
+                    </span>
+                    <button
+                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[#767586] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+                      onClick={() => void logout()}
+                      type="button"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span className="text-xs font-black">Salir</span>
+                    </button>
+                  </div>
+                ) : session ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ffdad6] px-3 py-1 text-xs font-black text-[#93000a]">
+                      Sin permiso de edición
+                    </span>
+                    <button
+                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[#767586] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+                      onClick={() => void logout()}
+                      type="button"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span className="text-xs font-black">Salir</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className="inline-flex items-center gap-2 rounded-full bg-[#ebe7e7] px-3 py-1.5 text-[#464554] transition hover:bg-[#e1e0ff] hover:text-[#4648d4]"
+                    onClick={() => setLoginOpen(true)}
+                    type="button"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    <span className="text-xs font-black">Acceso administrador</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="rounded-[1.75rem] border border-white/80 bg-white/70 px-6 py-4 shadow-[0_10px_30px_rgba(0,0,0,0.04)] backdrop-blur-xl">
@@ -272,6 +445,54 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
           </div>
         </header>
 
+        {isAdmin && localNotes.length && loadState === "ready" ? (
+          <div className="mb-6 flex flex-col gap-3 rounded-[1.5rem] border border-[#c0c1ff] bg-[#f7f6ff] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-semibold text-[#464554]">
+              Tienes <strong className="font-black text-[#1c1b1b]">{localNotes.length} notas</strong>{" "}
+              guardadas solo en este navegador. ¿Quieres subirlas para que las vea todo el equipo?
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#4648d4] px-4 text-[#ffffff] transition hover:bg-[#3537c4] disabled:opacity-60"
+                disabled={importing}
+                onClick={() => void importLocalNotes()}
+                type="button"
+              >
+                <UploadCloud className="h-4 w-4" />
+                <span className="text-sm font-black">{importing ? "Subiendo..." : "Subir notas"}</span>
+              </button>
+              <button
+                className="inline-flex h-10 items-center rounded-full px-3 text-[#767586] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+                disabled={importing}
+                onClick={dismissLocalNotes}
+                type="button"
+              >
+                <span className="text-sm font-black">No, gracias</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {loadState === "loading" ? (
+          <div className="flex min-h-[300px] items-center justify-center rounded-[2rem] border border-white/80 bg-white/55 p-8 text-center text-sm font-black uppercase tracking-wider text-[#767586] shadow-[0_10px_30px_rgba(0,0,0,0.035)]">
+            Cargando notas...
+          </div>
+        ) : loadState === "error" ? (
+          <div className="flex min-h-[300px] flex-col items-center justify-center gap-4 rounded-[2rem] border border-dashed border-[#ffb4ab] bg-white/55 p-8 text-center">
+            <h3 className="text-2xl font-black text-[#1c1b1b]">No se pudieron cargar las notas</h3>
+            <p className="max-w-md text-sm font-medium text-[#464554]">{loadError}</p>
+            <button
+              className="inline-flex h-11 items-center rounded-full bg-[#4648d4] px-5 text-[#ffffff] transition hover:bg-[#3537c4]"
+              onClick={() => {
+                setLoadState("loading");
+                void reloadNotes();
+              }}
+              type="button"
+            >
+              <span className="text-sm font-black">Reintentar</span>
+            </button>
+          </div>
+        ) : (
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           {filteredNotes.map((note, index) => (
             <article
@@ -283,7 +504,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   : "",
                 index === 0 ? "xl:col-span-2" : "",
               ].join(" ")}
-              draggable
+              draggable={isAdmin}
               onDragEnd={finishDrag}
               onDragEnter={() => {
                 if (draggingId && draggingId !== note.id) setDragOverId(note.id);
@@ -293,6 +514,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                 event.dataTransfer.dropEffect = "move";
               }}
               onDragStart={(event) => {
+                if (!isAdmin) return;
                 setDraggingId(note.id);
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", note.id);
@@ -330,6 +552,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                 </p>
               </div>
 
+              {isAdmin ? (
               <div className="relative mt-8 flex items-center justify-between gap-3">
                 <button
                   className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-[#464554] transition hover:text-[#4648d4]"
@@ -368,6 +591,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   </button>
                 </div>
               </div>
+              ) : null}
             </article>
           ))}
 
@@ -379,14 +603,20 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                 </div>
                 <h3 className="mt-5 text-2xl font-black text-[#1c1b1b]">Sin notas visibles</h3>
                 <p className="mt-2 max-w-md text-sm font-medium leading-relaxed text-[#464554]">
-                  Ajusta filtros o usa el boton + para crear una nueva nota.
+                  {isAdmin
+                    ? "Ajusta filtros o usa el boton + para crear una nueva nota."
+                    : notes.length
+                      ? "Ninguna nota coincide con tu búsqueda o filtro."
+                      : "Cuando el administrador publique notas, aparecerán aquí."}
                 </p>
               </div>
             </div>
           ) : null}
         </section>
+        )}
       </div>
 
+      {isAdmin ? (
       <button
         aria-label="Crear nueva nota"
         className="fixed bottom-8 right-8 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#4648d4] text-[#ffffff] shadow-[0_10px_30px_rgba(70,72,212,0.38)] transition hover:-translate-y-1 hover:shadow-[0_15px_40px_rgba(70,72,212,0.5)] active:scale-95"
@@ -395,6 +625,17 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
       >
         <Plus className="h-7 w-7" />
       </button>
+      ) : null}
+
+      {loginOpen ? (
+        <LoginDialog
+          onClose={() => setLoginOpen(false)}
+          onSuccess={() => {
+            setLoginOpen(false);
+            onToast("Sesión iniciada.");
+          }}
+        />
+      ) : null}
 
       {viewingNote ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1b1b]/20 p-4 backdrop-blur-md sm:p-8">
@@ -427,6 +668,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
               </div>
 
               <div className="flex items-center gap-2">
+                {isAdmin ? (
                 <button
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#4648d4] px-5 text-sm font-black text-[#ffffff] shadow-[0_10px_30px_rgba(70,72,212,0.22)] transition hover:-translate-y-0.5 hover:bg-[#3537c4]"
                   onClick={() => editNote(viewingNote)}
@@ -435,6 +677,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   <Edit3 className="h-4 w-4" />
                   Editar
                 </button>
+                ) : null}
                 <button
                   aria-label="Cerrar nota"
                   className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ebe7e7] text-[#464554] transition hover:bg-[#e5e2e1] hover:text-[#1c1b1b]"
@@ -457,7 +700,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
         </div>
       ) : null}
 
-      {composerOpen ? (
+      {composerOpen && isAdmin ? (
         <div className="fixed inset-0 z-50 flex items-end justify-end bg-[#1c1b1b]/20 p-4 backdrop-blur-sm sm:p-8">
           <div className="w-full max-w-[520px] rounded-[2rem] border border-white/80 bg-white/85 p-6 text-[#1c1b1b] shadow-[0_24px_80px_rgba(49,48,48,0.22)] backdrop-blur-2xl">
             <div className="flex items-start justify-between gap-4">
@@ -563,6 +806,98 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function LoginDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!email.trim() || !password) {
+      setError("Escribe tu correo y tu contraseña.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await signIn(email, password);
+      onSuccess();
+    } catch (caught) {
+      setError(errorMessage(caught, "No se pudo iniciar sesión."));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1b1b]/20 p-4 backdrop-blur-sm">
+      <form
+        className="w-full max-w-[400px] rounded-[2rem] border border-white/80 bg-white/90 p-6 text-[#1c1b1b] shadow-[0_24px_80px_rgba(49,48,48,0.22)] backdrop-blur-2xl"
+        onSubmit={(event) => void submit(event)}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-[#4648d4]">Notas del equipo</p>
+            <h3 className="mt-2 text-2xl font-black tracking-tight">Acceso administrador</h3>
+            <p className="mt-1 text-sm font-medium text-[#464554]">
+              Inicia sesión para crear, editar y borrar notas.
+            </p>
+          </div>
+          <button
+            aria-label="Cerrar acceso administrador"
+            className="rounded-full p-2 text-[#464554] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+            onClick={onClose}
+            type="button"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-6 space-y-4">
+          <label className="block">
+            <span className="text-xs font-black uppercase tracking-wider text-[#464554]">Correo</span>
+            <input
+              autoComplete="username"
+              autoFocus
+              className="mt-2 h-12 w-full rounded-2xl border-0 bg-[#f6f3f2] px-4 text-sm font-bold text-[#1c1b1b] outline-none transition focus:bg-white focus:ring-4 focus:ring-[#4648d4]/10"
+              id="notas-admin-correo"
+              onChange={(event) => setEmail(event.target.value)}
+              type="email"
+              value={email}
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-black uppercase tracking-wider text-[#464554]">Contraseña</span>
+            <input
+              autoComplete="current-password"
+              className="mt-2 h-12 w-full rounded-2xl border-0 bg-[#f6f3f2] px-4 text-sm font-bold text-[#1c1b1b] outline-none transition focus:bg-white focus:ring-4 focus:ring-[#4648d4]/10"
+              id="notas-admin-contrasena"
+              onChange={(event) => setPassword(event.target.value)}
+              type="password"
+              value={password}
+            />
+          </label>
+
+          {error ? (
+            <p className="rounded-2xl bg-[#ffdad6] px-4 py-3 text-sm font-bold text-[#93000a]" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <button
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#4648d4] px-5 text-[#ffffff] shadow-[0_10px_30px_rgba(70,72,212,0.28)] transition hover:bg-[#3537c4] disabled:opacity-60"
+            disabled={busy}
+            type="submit"
+          >
+            <Lock className="h-4 w-4" />
+            <span className="text-sm font-black">{busy ? "Entrando..." : "Entrar"}</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
