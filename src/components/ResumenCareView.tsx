@@ -230,7 +230,7 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
       </Card>
 
       <Card className="self-start overflow-hidden">
-        <div className="border-b border-[#e5e2e1]/80 bg-white/45 px-5 py-4">
+        <div className="glass-head px-5 py-4">
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Datos</p>
           <h3 className="text-lg font-black text-[#1c1b1b]">Campos del resumen</h3>
         </div>
@@ -283,10 +283,10 @@ export function ResumenCareView({ onToast }: { onToast: (message: string) => voi
           })}
         </div>
 
-        <div className="border-t border-[#e5e2e1]/80 bg-[#f6f3f2]/70 p-5">
+        <div className="glass-foot p-5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Resumen</p>
           <p
-            className="mt-2 select-all break-words rounded-2xl border border-[#e5e2e1] bg-white px-4 py-3 font-mono text-sm leading-relaxed text-[#0f766e]"
+            className="mt-2 select-all break-words glass-code rounded-2xl px-4 py-3 font-mono text-sm leading-relaxed text-[#0f766e]"
             data-testid="resumen-care-output"
           >
             {summary}

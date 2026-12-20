@@ -132,7 +132,7 @@ export function MesaAyudaOntView({ onToast }: { onToast: (message: string) => vo
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex items-center justify-between gap-4 border-b border-[#e5e2e1]/80 bg-white/45 px-5 py-4">
+        <div className="flex items-center justify-between gap-4 glass-head px-5 py-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
               Vista previa
@@ -147,11 +147,11 @@ export function MesaAyudaOntView({ onToast }: { onToast: (message: string) => vo
 
         <div className="p-5">
           <textarea
-            className="field min-h-[740px] select-all border border-[#e5e2e1] bg-white p-4 font-mono text-sm leading-relaxed text-[#0f766e]"
+            className="field min-h-[740px] select-all p-4 font-mono text-sm leading-relaxed text-[#0f766e]"
             readOnly
             value={preview}
           />
-          <div className="mt-4 rounded-2xl border border-[#e5e2e1] bg-[#f6f3f2] p-4 text-xs font-medium leading-relaxed text-[#464554]">
+          <div className="mt-4 glass-soft rounded-2xl p-4 text-xs font-medium leading-relaxed text-[#464554]">
             Los datos editados en los campos de la izquierda se actualizarán dinámicamente en esta plantilla. Recuerda que no se almacenan datos permanentemente al recargar la página.
           </div>
         </div>

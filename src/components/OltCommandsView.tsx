@@ -180,7 +180,7 @@ export function OltCommandsView({ onToast }: { onToast: (message: string) => voi
       </Card>
 
       <Card className="self-start overflow-hidden">
-        <div className="flex items-center justify-between gap-4 border-b border-[#e5e2e1]/80 bg-white/45 px-5 py-4">
+        <div className="flex items-center justify-between gap-4 glass-head px-5 py-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
               Salida
@@ -192,11 +192,11 @@ export function OltCommandsView({ onToast }: { onToast: (message: string) => voi
           </Badge>
         </div>
 
-        <div className="scrollbar-thin space-y-4 overflow-visible bg-[#f6f3f2]/70 p-5">
+        <div className="scrollbar-thin space-y-4 overflow-visible glass-well p-5">
           {commands.length ? (
             commands.map((command) => (
               <div
-                className="flex items-center justify-between gap-4 rounded-2xl border border-[#e5e2e1] bg-white/70 p-4 shadow-[0_10px_30px_rgba(0,0,0,0.035)] transition duration-200 hover:border-[#c0c1ff] hover:bg-white"
+                className="glass-row flex items-center justify-between gap-4 rounded-2xl p-4"
                 key={command.id}
               >
                 <div className="min-w-0 flex-1">
@@ -206,7 +206,7 @@ export function OltCommandsView({ onToast }: { onToast: (message: string) => voi
                   <div className="mt-2 space-y-1.5">
                     {command.lines.map((line) => (
                       <code
-                        className="inline-block w-fit max-w-full select-all break-all rounded-xl border border-[#e5e2e1] bg-white px-3.5 py-2.5 font-mono text-sm text-[#0f766e]"
+                        className="inline-block w-fit max-w-full select-all break-all glass-code rounded-xl px-3.5 py-2.5 font-mono text-sm text-[#0f766e]"
                         key={line}
                       >
                         {line}

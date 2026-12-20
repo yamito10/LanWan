@@ -164,7 +164,7 @@ export function CorrectorView({ onToast }: { onToast: (message: string) => void 
       </Card>
 
       <Card className="self-start overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-[#e5e2e1]/80 bg-white/45 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 glass-head px-5 py-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Salida</p>
             <h3 className="text-lg font-black text-[#1c1b1b]">Texto corregido</h3>
@@ -191,7 +191,7 @@ export function CorrectorView({ onToast }: { onToast: (message: string) => void 
                     </p>
                   ) : null}
                   {stale ? (
-                    <p className="rounded-2xl bg-[#ebe7e7] p-3 text-xs font-bold leading-relaxed text-[#464554]">
+                    <p className="glass-soft rounded-2xl p-3 text-xs font-bold leading-relaxed text-[#464554]">
                       Cambiaste el texto original después de corregirlo. Presiona Corregir de nuevo para
                       actualizar.
                     </p>
@@ -211,7 +211,7 @@ export function CorrectorView({ onToast }: { onToast: (message: string) => void 
               </Button>
             </>
           ) : (
-            <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#c7c4d7] p-8 text-center">
+            <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#a5a6ff] bg-white/25 p-8 text-center">
               {loading ? (
                 <Loader2 className="h-8 w-8 animate-spin text-[#4648d4]" />
               ) : (

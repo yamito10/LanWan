@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-export type MenuIconName = "olt" | "mesaOnt" | "care" | "disponibilidad" | "corrector" | "notes";
+export type MenuIconName = "olt" | "mesaOnt" | "asistenteOnt" | "care" | "disponibilidad" | "corrector" | "notes";
 
 // Colores del logo LanWan: trazos lavanda y resalto verde menta.
 const LINE = "#c0c1ff";
@@ -35,6 +35,16 @@ const glyphs: Record<MenuIconName, ReactNode> = {
       <rect fill={LINE} height="10" rx="2.6" width="6.5" x="31.5" y="24.5" />
       <path d="M34.8 34.5c0 2.8-2.8 4.3-7 4.3" fill="none" stroke={ACCENT} strokeWidth="2.6" {...round} />
       <circle cx="26" cy="38.8" fill={ACCENT} r="2.3" />
+    </>
+  ),
+  // Asistente ONT: equipo ONT con antenas y leds encendidos.
+  asistenteOnt: (
+    <>
+      <rect fill="none" height="11" rx="3.5" stroke={LINE} strokeWidth="3" width="28" x="10" y="24" />
+      <path d="M16 24V13.5M32 24V13.5" stroke={LINE} strokeWidth="3" {...round} />
+      <circle cx="16" cy="29.5" fill={ACCENT} r="1.9" />
+      <circle cx="21.5" cy="29.5" fill={ACCENT} r="1.9" />
+      <circle cx="27" cy="29.5" fill={LINE} fillOpacity="0.55" r="1.9" />
     </>
   ),
   // Resumen CARE: portapapeles.

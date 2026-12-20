@@ -3,7 +3,7 @@ import { MenuIcon } from "./components/MenuIcon";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
-type View = "olt" | "mesaOnt" | "care" | "disponibilidad" | "corrector" | "notes";
+type View = "olt" | "mesaOnt" | "asistenteOnt" | "care" | "disponibilidad" | "corrector" | "notes";
 
 const viewLoaders = {
   olt: () =>
@@ -13,6 +13,10 @@ const viewLoaders = {
   mesaOnt: () =>
     import("./components/MesaAyudaOntView").then((module) => ({
       default: module.MesaAyudaOntView,
+    })),
+  asistenteOnt: () =>
+    import("./components/AsistenteOntView").then((module) => ({
+      default: module.AsistenteOntView,
     })),
   care: () =>
     import("./components/ResumenCareView").then((module) => ({
@@ -34,6 +38,7 @@ const viewLoaders = {
 
 const LazyOltCommandsView = lazy(viewLoaders.olt);
 const LazyMesaAyudaOntView = lazy(viewLoaders.mesaOnt);
+const LazyAsistenteOntView = lazy(viewLoaders.asistenteOnt);
 const LazyResumenCareView = lazy(viewLoaders.care);
 const LazyDisponibilidadView = lazy(viewLoaders.disponibilidad);
 const LazyCorrectorView = lazy(viewLoaders.corrector);
@@ -62,6 +67,11 @@ function App() {
         id: "mesaOnt",
         label: "Mesa Ayuda ONT",
         description: "Plantilla tecnica",
+      },
+      {
+        id: "asistenteOnt",
+        label: "Asistente ONT",
+        description: "Modo, VLAN y scripts",
       },
       {
         id: "care",
@@ -114,7 +124,7 @@ function App() {
   return (
     <div className="app-shell min-h-screen font-sans selection:bg-[#e1e0ff] selection:text-[#07006c]">
       <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1500px] flex-col gap-0 lg:flex-row lg:p-6">
-        <aside className="border-b border-white/80 bg-white/70 p-5 shadow-[0_10px_30px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:sticky lg:top-6 lg:h-[calc(100vh-48px)] lg:w-[290px] lg:shrink-0 lg:rounded-[2rem] lg:border">
+        <aside className="glass-panel rounded-b-[2rem] border-x-0 border-t-0 p-5 lg:sticky lg:top-6 lg:flex lg:h-[calc(100vh-48px)] lg:w-[290px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:rounded-[2rem] lg:border-x-[1.5px] lg:border-t-[1.5px] scrollbar-thin">
           <div className="relative flex items-start justify-between gap-3">
             <LanWanLogo className="h-12 w-12 shrink-0 drop-shadow-[0_10px_18px_rgba(47,46,190,0.3)]" />
             <div className="min-w-0 flex-1">
@@ -132,19 +142,23 @@ function App() {
             </div>
           </div>
 
-          <nav className="mt-8 grid gap-2">
+          <nav className="mt-8 grid gap-2 lg:mb-6" aria-label="Módulos">
             {navItems.map((item) => (
               <button
+                aria-current={activeView === item.id ? "page" : undefined}
                 className={classNames(
-                  "group flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all duration-200",
+                  "group relative flex w-full items-center gap-3 rounded-2xl text-left transition-all duration-200",
                   activeView === item.id
-                    ? "border-[#c0c1ff] bg-[#e1e0ff] text-[#4648d4] shadow-[0_10px_30px_rgba(70,72,212,0.08)]"
-                    : "border-transparent text-[#464554] hover:bg-[#ebe7e7] hover:text-[#1c1b1b]",
+                    ? "border-2 border-[#4648d4] bg-white/80 py-[11px] pl-[19px] pr-[15px] text-[#2f2ebe] shadow-[0_8px_22px_rgba(70,72,212,0.2)]"
+                    : "border border-white/75 bg-white/30 px-4 py-3 text-[#464554] hover:border-[#a5a6ff] hover:bg-white/65 hover:text-[#1c1b1b]",
                 )}
                 key={item.id}
                 onClick={() => changeView(item.id)}
                 type="button"
               >
+                {activeView === item.id ? (
+                  <span aria-hidden="true" className="mint-bar absolute bottom-3 left-[5px] top-3 w-1 rounded-full" />
+                ) : null}
                 <MenuIcon
                   className={classNames(
                     "h-9 w-9 shrink-0 transition duration-200",
@@ -164,7 +178,7 @@ function App() {
             ))}
           </nav>
 
-          <div className="mt-8 rounded-3xl border border-white/80 bg-[#f6f3f2]/80 p-4">
+          <div className="mt-8 rounded-3xl border-[1.5px] border-[#4648d4]/45 bg-white/40 p-4 lg:mt-auto">
             <p className="text-[10px] font-black uppercase tracking-widest text-[#767586]">
               Consola local LAN/WAN
             </p>
@@ -178,13 +192,14 @@ function App() {
         <main className="flex-1 px-5 py-6 lg:px-8">
           <Suspense
             fallback={
-              <div className="view-fade-in rounded-[2rem] border border-white/80 bg-white/70 p-8 text-sm font-black text-[#464554] shadow-[0_10px_30px_rgba(0,0,0,0.045)] backdrop-blur-xl">
+              <div className="view-fade-in glass-card rounded-[2rem] p-8 text-sm font-black text-[#464554]">
                 Cargando modulo...
               </div>
             }
           >
             {activeView === "olt" ? <LazyOltCommandsView onToast={notify} /> : null}
             {activeView === "mesaOnt" ? <LazyMesaAyudaOntView onToast={notify} /> : null}
+            {activeView === "asistenteOnt" ? <LazyAsistenteOntView onToast={notify} /> : null}
             {activeView === "care" ? <LazyResumenCareView onToast={notify} /> : null}
             {activeView === "disponibilidad" ? <LazyDisponibilidadView onToast={notify} /> : null}
             {activeView === "corrector" ? <LazyCorrectorView onToast={notify} /> : null}
@@ -193,10 +208,13 @@ function App() {
         </main>
       </div>
 
-      {/* Futuristic Glowing Toast Notification */}
+      {/* Aviso flotante con el marco índigo del menú */}
       {toast ? (
-        <div className="fixed bottom-6 right-6 z-50 flex max-w-sm items-center gap-3 rounded-2xl border border-white/80 bg-white/90 px-5 py-3.5 text-xs font-black text-[#1c1b1b] shadow-[0_18px_45px_rgba(49,48,48,0.14)] backdrop-blur-xl">
-          <div className="h-2 w-2 rounded-full bg-[#4648d4]" />
+        <div
+          className="glass-panel fixed bottom-6 right-6 z-[60] flex max-w-sm items-center gap-3 rounded-2xl px-5 py-3.5 text-xs font-black text-[#1c1b1b]"
+          role="status"
+        >
+          <div className="mint-bar h-2.5 w-2.5 shrink-0 rounded-full" />
           <span>{toast}</span>
         </div>
       ) : null}

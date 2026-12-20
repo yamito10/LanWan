@@ -135,7 +135,7 @@ export function DisponibilidadView({ onToast }: { onToast: (message: string) => 
             <span className="text-xs font-black tracking-wide text-[#464554]">Turno</span>
             <div
               aria-label="Turno"
-              className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-[#f6f3f2] p-1 shadow-[inset_0_0_0_1px_rgba(199,196,215,0.35)]"
+              className="glass-input mt-2 grid grid-cols-2 gap-1 rounded-2xl p-1"
               role="radiogroup"
             >
               {TURNOS.map((turno) => {
@@ -172,7 +172,7 @@ export function DisponibilidadView({ onToast }: { onToast: (message: string) => 
       </Card>
 
       <Card className="self-start overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-[#e5e2e1]/80 bg-white/45 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 glass-head px-5 py-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Salida</p>
             <h3 className="text-lg font-black text-[#1c1b1b]">Plantilla de disponibilidad</h3>
@@ -181,7 +181,7 @@ export function DisponibilidadView({ onToast }: { onToast: (message: string) => 
         </div>
         <div className="p-5">
           <pre
-            className="select-all whitespace-pre-wrap break-words rounded-2xl border border-[#e5e2e1] bg-white px-4 py-3 font-mono text-sm leading-relaxed text-[#0f766e]"
+            className="select-all whitespace-pre-wrap break-words glass-code rounded-2xl px-4 py-3 font-mono text-sm leading-relaxed text-[#0f766e]"
             data-testid="disponibilidad-output"
           >
             {template}

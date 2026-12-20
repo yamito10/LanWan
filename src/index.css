@@ -26,12 +26,8 @@ body {
     #fcf9f8;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+/* Tailwind (preflight) ya hereda la fuente en botones y campos dentro de @layer base,
+   así las clases de texto de cada botón o campo sí se aplican. */
 
 button {
   cursor: pointer;
@@ -51,23 +47,39 @@ textarea {
 }
 
 .app-shell {
+  position: relative;
   min-height: 100vh;
   color: #1c1b1b;
+  background: linear-gradient(180deg, #fbfaff 0%, #f3f1f6 100%);
+}
+
+/* Manchas de color fijas detrás de todo: el vidrio necesita algo detrás para notarse. */
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
   background:
-    radial-gradient(circle at 12% 8%, rgba(225, 224, 255, 0.55), transparent 32%),
-    radial-gradient(circle at 92% 18%, rgba(223, 243, 255, 0.62), transparent 26%),
-    linear-gradient(180deg, #fcf9f8 0%, #f6f3f2 100%);
+    radial-gradient(circle 360px at 4% 10%, rgba(165, 166, 255, 0.55), transparent),
+    radial-gradient(circle 300px at 16% 60%, rgba(110, 231, 183, 0.32), transparent),
+    radial-gradient(circle 340px at 2% 96%, rgba(147, 197, 253, 0.42), transparent),
+    radial-gradient(circle 420px at 50% -4%, rgba(165, 166, 255, 0.36), transparent),
+    radial-gradient(circle 380px at 70% 84%, rgba(110, 231, 183, 0.24), transparent),
+    radial-gradient(circle 400px at 100% 26%, rgba(147, 197, 253, 0.38), transparent);
 }
 
 .field {
   width: 100%;
   border: 0;
   border-radius: 1rem;
-  background-color: #f6f3f2;
+  background-color: rgba(255, 255, 255, 0.6);
   color: #1c1b1b;
   outline: none;
   padding: 0.75rem 1rem;
-  box-shadow: inset 0 0 0 1px rgba(199, 196, 215, 0.35);
+  box-shadow:
+    inset 0 0 0 1px rgba(165, 166, 255, 0.6),
+    inset 0 1px 3px rgba(47, 46, 190, 0.07);
   transition:
     background-color 180ms ease,
     box-shadow 180ms ease,
@@ -75,10 +87,10 @@ textarea {
 }
 
 .field:focus {
-  background-color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.94);
   box-shadow:
-    inset 0 0 0 1px rgba(70, 72, 212, 0.32),
-    0 0 0 4px rgba(70, 72, 212, 0.1);
+    inset 0 0 0 2px #4648d4,
+    0 0 0 4px rgba(70, 72, 212, 0.13);
 }
 
 .field::placeholder {
@@ -92,6 +104,154 @@ textarea {
 
 .field-strong::placeholder {
   font-weight: 400;
+}
+
+/* ---------- Liquid glass (opción B): lavanda en reposo, índigo donde trabajas ---------- */
+@layer components {
+  /* Panel con marco índigo resaltado: menú, modales y avisos. */
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+    border: 1.5px solid #4648d4;
+    box-shadow:
+      0 0 0 5px rgba(70, 72, 212, 0.1),
+      0 20px 46px rgba(47, 46, 190, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* Modales: mismo marco, vidrio más opaco para leer cómodo. */
+  .glass-panel-solid {
+    background: rgba(255, 255, 255, 0.84);
+  }
+
+  /* Tarjeta de contenido: marco lavanda; se enciende en índigo donde estás trabajando. */
+  .glass-card {
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+    border: 1.5px solid rgba(165, 166, 255, 0.8);
+    box-shadow:
+      0 18px 40px rgba(47, 46, 190, 0.1),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition:
+      border-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .glass-card:focus-within,
+  .glass-card.is-active {
+    border-color: #4648d4;
+    box-shadow:
+      0 0 0 5px rgba(70, 72, 212, 0.1),
+      0 20px 46px rgba(47, 46, 190, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* Tarjetas que también se encienden al pasar el mouse (notas). */
+  .glass-hover:hover {
+    border-color: #4648d4;
+    box-shadow:
+      0 0 0 5px rgba(70, 72, 212, 0.08),
+      0 22px 44px rgba(47, 46, 190, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* Encabezado y cuerpo dentro de una tarjeta. */
+  .glass-head {
+    border-bottom: 1px solid rgba(165, 166, 255, 0.5);
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  .glass-foot {
+    border-top: 1px solid rgba(165, 166, 255, 0.5);
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .glass-well {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  /* Filas y bloques internos: vidrio claro con filo blanco; índigo al pasar el mouse o con el foco. */
+  .glass-row {
+    background: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 4px 14px rgba(47, 46, 190, 0.05);
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .glass-row:hover,
+  .glass-row:focus-within {
+    background: rgba(255, 255, 255, 0.82);
+    border-color: #4648d4;
+    box-shadow:
+      0 0 0 0.5px #4648d4,
+      0 0 0 4px rgba(70, 72, 212, 0.08),
+      0 8px 22px rgba(70, 72, 212, 0.16);
+  }
+
+  /* Bloques de solo lectura (texto generado, avisos neutros). */
+  .glass-soft {
+    background: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(165, 166, 255, 0.45);
+  }
+
+  /* Código y textos copiables. */
+  .glass-code {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(165, 166, 255, 0.5);
+  }
+
+  /* Botones y selectores secundarios en forma de píldora. */
+  .glass-chip {
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(165, 166, 255, 0.75);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .glass-chip:hover,
+  .glass-chip:focus-within {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: #4648d4;
+  }
+
+  /* Campos de captura fuera de .field (notas, acceso). */
+  .glass-input {
+    background: rgba(255, 255, 255, 0.6);
+    box-shadow:
+      inset 0 0 0 1px rgba(165, 166, 255, 0.6),
+      inset 0 1px 3px rgba(47, 46, 190, 0.07);
+    transition:
+      background-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .glass-input:focus,
+  .glass-input:focus-within {
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow:
+      inset 0 0 0 2px #4648d4,
+      0 0 0 4px rgba(70, 72, 212, 0.13);
+  }
+
+  /* Fondo detrás de un modal. */
+  .glass-backdrop {
+    background: rgba(28, 27, 27, 0.18);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  /* Barra menta del elemento activo (como en el menú). */
+  .mint-bar {
+    background: #6ee7b7;
+    box-shadow: 0 0 10px #6ee7b7;
+  }
 }
 
 .app-shell section,
@@ -123,7 +283,8 @@ textarea {
 }
 
 .view-fade-in {
-  animation: view-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* "backwards": al terminar no deja transform, así los elementos fixed (modales, botón +) usan toda la ventana. */
+  animation: view-in 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes view-in {
@@ -134,5 +295,132 @@ textarea {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ---------- Asistente ONT ---------- */
+.ont-chk {
+  display: inline-grid;
+  flex: none;
+}
+
+.ont-chk svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ont-chk-ring {
+  fill: none;
+  stroke: #a5a6ff;
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+}
+
+.ont-chk-mark {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 22;
+}
+
+.ont-chk-ok .ont-chk-ring {
+  fill: #10b981;
+  stroke: #10b981;
+  stroke-dasharray: none;
+}
+
+.ont-chk-bad .ont-chk-ring {
+  fill: #ba1a1a;
+  stroke: #ba1a1a;
+  stroke-dasharray: none;
+}
+
+.ont-chk-warn .ont-chk-ring {
+  fill: #d97706;
+  stroke: #d97706;
+  stroke-dasharray: none;
+}
+
+.ont-chk-ok,
+.ont-chk-bad,
+.ont-chk-warn {
+  animation: ont-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.ont-chk-ok .ont-chk-mark,
+.ont-chk-bad .ont-chk-mark,
+.ont-chk-warn .ont-chk-mark {
+  animation: ont-trazo 0.45s 0.15s ease-out both;
+}
+
+@keyframes ont-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ont-trazo {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Brillo que cruza el botón al pegar. */
+.ont-brillo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.9) 50%, transparent 70%);
+  animation: ont-brillo 0.75s 0.1s ease-out both;
+}
+
+@keyframes ont-brillo {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.ont-modal-in {
+  animation: ont-sube 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+.ont-fade-in {
+  animation: ont-aparece 0.2s ease-out both;
+}
+
+@keyframes ont-sube {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}
+
+@keyframes ont-aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ont-chk-ok,
+  .ont-chk-bad,
+  .ont-chk-warn,
+  .ont-chk-mark,
+  .ont-brillo,
+  .ont-modal-in,
+  .ont-fade-in {
+    animation: none !important;
   }
 }

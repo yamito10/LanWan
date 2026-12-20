@@ -364,7 +364,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
   }
 
   return (
-    <div className="view-fade-in -mx-5 -my-6 min-h-[calc(100vh-48px)] bg-[#fcf9f8] px-5 py-8 text-[#1c1b1b] lg:-mx-8 lg:px-10">
+    <div className="view-fade-in -mx-5 -my-6 min-h-[calc(100vh-48px)] px-5 py-8 text-[#1c1b1b] lg:-mx-8 lg:px-10">
       <div className="mx-auto max-w-[1240px]">
         <header className="flex flex-col gap-6 pb-12 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:gap-10">
@@ -388,7 +388,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                       Administrador
                     </span>
                     <button
-                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[#767586] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[#767586] transition hover:bg-white/70 hover:text-[#1c1b1b]"
                       onClick={() => void logout()}
                       type="button"
                     >
@@ -402,7 +402,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                       Sin permiso de edición
                     </span>
                     <button
-                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[#767586] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[#767586] transition hover:bg-white/70 hover:text-[#1c1b1b]"
                       onClick={() => void logout()}
                       type="button"
                     >
@@ -412,7 +412,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   </div>
                 ) : (
                   <button
-                    className="inline-flex items-center gap-2 rounded-full bg-[#ebe7e7] px-3 py-1.5 text-[#464554] transition hover:bg-[#e1e0ff] hover:text-[#4648d4]"
+                    className="glass-chip inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[#464554] hover:text-[#4648d4]"
                     onClick={() => setLoginOpen(true)}
                     type="button"
                   >
@@ -423,7 +423,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
               </div>
             </div>
 
-            <div className="rounded-[1.75rem] border border-white/80 bg-white/70 px-6 py-4 shadow-[0_10px_30px_rgba(0,0,0,0.04)] backdrop-blur-xl">
+            <div className="glass-card rounded-[1.75rem] px-6 py-4">
               <p className="text-xs font-black uppercase tracking-[0.18em] text-[#767586]">
                 Centro de México
               </p>
@@ -434,7 +434,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label className="flex h-12 min-w-[280px] items-center gap-3 rounded-2xl border border-white/80 bg-white/70 px-4 shadow-[0_10px_30px_rgba(0,0,0,0.04)] backdrop-blur-xl transition focus-within:bg-white focus-within:ring-4 focus-within:ring-[#4648d4]/10">
+            <label className="glass-input flex h-12 min-w-[280px] items-center gap-3 rounded-2xl px-4 backdrop-blur-xl">
               <Search className="h-4 w-4 text-[#767586]" />
               <input
                 className="w-full border-0 bg-transparent text-sm font-semibold text-[#1c1b1b] outline-none placeholder:text-[#767586]"
@@ -444,7 +444,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
               />
             </label>
 
-            <label className="flex h-12 items-center gap-2 rounded-2xl bg-[#ebe7e7] px-4 text-sm font-bold text-[#1c1b1b] transition hover:bg-[#e5e2e1]">
+            <label className="glass-chip flex h-12 items-center gap-2 rounded-2xl px-4 text-sm font-bold text-[#1c1b1b]">
               <Filter className="h-4 w-4" />
               <select
                 className="border-0 bg-transparent font-bold outline-none"
@@ -461,7 +461,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
               </select>
             </label>
 
-            <label className="flex h-12 items-center gap-2 rounded-2xl bg-[#ebe7e7] px-4 text-sm font-bold text-[#1c1b1b] transition hover:bg-[#e5e2e1]">
+            <label className="glass-chip flex h-12 items-center gap-2 rounded-2xl px-4 text-sm font-bold text-[#1c1b1b]">
               <SortDesc className="h-4 w-4" />
               <select
                 className="border-0 bg-transparent font-bold outline-none"
@@ -478,7 +478,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
         </header>
 
         {isAdmin && localNotes.length && loadState === "ready" ? (
-          <div className="mb-6 flex flex-col gap-3 rounded-[1.5rem] border border-[#c0c1ff] bg-[#f7f6ff] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mb-6 flex flex-col gap-3 glass-card is-active rounded-[1.5rem] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-semibold text-[#464554]">
               Tienes <strong className="font-black text-[#1c1b1b]">{localNotes.length} notas</strong>{" "}
               guardadas solo en este navegador. ¿Quieres subirlas para que las vea todo el equipo?
@@ -494,7 +494,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                 <span className="text-sm font-black">{importing ? "Subiendo..." : "Subir notas"}</span>
               </button>
               <button
-                className="inline-flex h-10 items-center rounded-full px-3 text-[#767586] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+                className="inline-flex h-10 items-center rounded-full px-3 text-[#767586] transition hover:bg-white/70 hover:text-[#1c1b1b]"
                 disabled={importing}
                 onClick={dismissLocalNotes}
                 type="button"
@@ -506,11 +506,11 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
         ) : null}
 
         {loadState === "loading" ? (
-          <div className="flex min-h-[300px] items-center justify-center rounded-[2rem] border border-white/80 bg-white/55 p-8 text-center text-sm font-black uppercase tracking-wider text-[#767586] shadow-[0_10px_30px_rgba(0,0,0,0.035)]">
+          <div className="flex min-h-[300px] items-center justify-center glass-card rounded-[2rem] p-8 text-center text-sm font-black uppercase tracking-wider text-[#767586]">
             Cargando notas...
           </div>
         ) : loadState === "error" ? (
-          <div className="flex min-h-[300px] flex-col items-center justify-center gap-4 rounded-[2rem] border border-dashed border-[#ffb4ab] bg-white/55 p-8 text-center">
+          <div className="flex min-h-[300px] flex-col items-center justify-center gap-4 rounded-[2rem] border-[1.5px] border-dashed border-[#ffb4ab] bg-white/55 p-8 backdrop-blur-xl text-center">
             <h3 className="text-2xl font-black text-[#1c1b1b]">No se pudieron cargar las notas</h3>
             <p className="max-w-md text-sm font-medium text-[#464554]">{loadError}</p>
             <button
@@ -529,10 +529,11 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
           {filteredNotes.map((note, index) => (
             <article
               className={[
-                "group relative flex min-h-[300px] flex-col overflow-hidden rounded-[2rem] border border-white/80 bg-white/70 p-7 shadow-[0_10px_30px_rgba(0,0,0,0.045)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:scale-[1.015] hover:border-[#4648d4]/30 hover:shadow-[0_20px_40px_-10px_rgba(70,72,212,0.18)]",
+                "glass-card glass-hover group relative flex min-h-[300px] flex-col overflow-hidden rounded-[2rem] p-7 transition duration-300 hover:-translate-y-1 hover:scale-[1.015]",
+                note.pinned ? "is-active" : "",
                 draggingId === note.id ? "scale-95 opacity-45 shadow-none" : "",
                 dragOverId === note.id && draggingId !== note.id
-                  ? "border-[#4648d4]/60 bg-[#f7f6ff] ring-2 ring-[#4648d4]/15"
+                  ? "is-active bg-[#f7f6ff]"
                   : "",
                 index === 0 ? "xl:col-span-2" : "",
               ].join(" ")}
@@ -653,7 +654,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
           ))}
 
           {!filteredNotes.length ? (
-            <div className="flex min-h-[360px] items-center justify-center rounded-[2rem] border border-dashed border-[#c7c4d7] bg-white/55 p-8 text-center shadow-[0_10px_30px_rgba(0,0,0,0.035)] md:col-span-2 xl:col-span-3">
+            <div className="flex min-h-[360px] items-center justify-center rounded-[2rem] border-[1.5px] border-dashed border-[#a5a6ff] bg-white/40 p-8 text-center backdrop-blur-xl md:col-span-2 xl:col-span-3">
               <div>
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e1e0ff] text-[#4648d4]">
                   <CalendarDays className="h-6 w-6" />
@@ -676,7 +677,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
       {isAdmin ? (
       <button
         aria-label="Crear nueva nota"
-        className="fixed bottom-8 right-8 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#4648d4] text-[#ffffff] shadow-[0_10px_30px_rgba(70,72,212,0.38)] transition hover:-translate-y-1 hover:shadow-[0_15px_40px_rgba(70,72,212,0.5)] active:scale-95"
+        className="fixed bottom-8 right-8 z-40 flex h-14 w-14 items-center justify-center rounded-full border-[1.5px] border-[#2f2ebe] bg-[#4648d4] text-[#ffffff] shadow-[0_0_0_5px_rgba(70,72,212,0.14),inset_0_1px_0_rgba(255,255,255,0.3),0_10px_30px_rgba(70,72,212,0.38)] transition hover:-translate-y-1 hover:shadow-[0_0_0_6px_rgba(70,72,212,0.18),0_15px_40px_rgba(70,72,212,0.5)] active:scale-95"
         onClick={openNewComposer}
         type="button"
       >
@@ -695,12 +696,12 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
       ) : null}
 
       {viewingNote ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1b1b]/20 p-4 backdrop-blur-md sm:p-8">
-          <article className="relative flex h-[min(82vh,760px)] w-full max-w-5xl flex-col overflow-hidden rounded-[2rem] border border-white/80 bg-white/82 text-[#1c1b1b] shadow-[0_28px_90px_rgba(49,48,48,0.24)] backdrop-blur-2xl">
+        <div className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8">
+          <article className="relative flex h-[min(82vh,760px)] w-full max-w-5xl flex-col overflow-hidden glass-panel glass-panel-solid rounded-[2rem] text-[#1c1b1b]">
             <div
               className={`pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gradient-to-br ${noteGlows[viewingNote.tone]} to-transparent opacity-80 blur-3xl`}
             />
-            <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-[#e5e2e1]/80 px-7 py-6 sm:px-9">
+            <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-[#a5a6ff]/50 px-7 py-6 sm:px-9">
               <div>
                 <div className="flex flex-wrap items-center gap-3">
                   <span
@@ -737,7 +738,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                 ) : null}
                 <button
                   aria-label="Cerrar nota"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ebe7e7] text-[#464554] transition hover:bg-[#e5e2e1] hover:text-[#1c1b1b]"
+                  className="glass-chip flex h-11 w-11 items-center justify-center rounded-full text-[#464554] hover:text-[#1c1b1b]"
                   onClick={() => setViewingId(null)}
                   type="button"
                 >
@@ -747,7 +748,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
             </div>
 
             <div className="relative flex-1 overflow-auto px-7 py-7 sm:px-9">
-              <div className="min-h-full rounded-[1.75rem] border border-white/80 bg-white/62 p-6 shadow-[inset_0_0_0_1px_rgba(199,196,215,0.18)] sm:p-8">
+              <div className="min-h-full glass-soft rounded-[1.75rem] p-6 sm:p-8">
                 <p className="whitespace-pre-line text-xl font-semibold leading-9 text-[#464554]">
                   {viewingNote.body || "Sin contenido adicional."}
                 </p>
@@ -758,8 +759,8 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
       ) : null}
 
       {composerOpen && isAdmin ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-end bg-[#1c1b1b]/20 p-4 backdrop-blur-sm sm:p-8">
-          <div className="w-full max-w-[520px] rounded-[2rem] border border-white/80 bg-white/85 p-6 text-[#1c1b1b] shadow-[0_24px_80px_rgba(49,48,48,0.22)] backdrop-blur-2xl">
+        <div className="glass-backdrop fixed inset-0 z-50 flex items-end justify-end p-4 sm:p-8">
+          <div className="w-full max-w-[520px] glass-panel glass-panel-solid rounded-[2rem] p-6 text-[#1c1b1b]">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.18em] text-[#4648d4]">
@@ -771,7 +772,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
               </div>
               <button
                 aria-label="Cerrar menu de nota"
-                className="rounded-full p-2 text-[#464554] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+                className="rounded-full p-2 text-[#464554] transition hover:bg-white/70 hover:text-[#1c1b1b]"
                 onClick={closeComposer}
                 type="button"
               >
@@ -785,7 +786,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   Titulo
                 </span>
                 <input
-                  className="mt-2 h-12 w-full rounded-2xl border-0 bg-[#f6f3f2] px-4 text-sm font-bold text-[#1c1b1b] outline-none transition placeholder:text-[#767586] focus:bg-white focus:ring-4 focus:ring-[#4648d4]/10"
+                  className="mt-2 h-12 w-full glass-input rounded-2xl border-0 px-4 text-sm font-bold text-[#1c1b1b] outline-none placeholder:text-[#767586]"
                   onChange={(event) =>
                     setDraft((current) => ({ ...current, title: event.target.value }))
                   }
@@ -800,7 +801,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                     Categoria
                   </span>
                   <select
-                    className="mt-2 h-12 w-full rounded-2xl border-0 bg-[#f6f3f2] px-4 text-sm font-bold text-[#1c1b1b] outline-none transition focus:bg-white focus:ring-4 focus:ring-[#4648d4]/10"
+                    className="mt-2 h-12 w-full glass-input rounded-2xl border-0 px-4 text-sm font-bold text-[#1c1b1b] outline-none"
                     onChange={(event) =>
                       setDraft((current) => ({ ...current, tone: event.target.value as NoteTone }))
                     }
@@ -814,7 +815,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   </select>
                 </label>
 
-                <label className="mt-7 flex h-12 items-center gap-3 rounded-2xl bg-[#f6f3f2] px-4 text-sm font-black text-[#464554]">
+                <label className="glass-input mt-7 flex h-12 items-center gap-3 rounded-2xl px-4 text-sm font-black text-[#464554]">
                   <input
                     checked={draft.pinned}
                     className="h-4 w-4 accent-[#4648d4]"
@@ -832,7 +833,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   Contenido
                 </span>
                 <textarea
-                  className="mt-2 min-h-56 w-full rounded-3xl border-0 bg-[#f6f3f2] p-4 text-sm font-semibold leading-7 text-[#1c1b1b] outline-none transition placeholder:text-[#767586] focus:bg-white focus:ring-4 focus:ring-[#4648d4]/10"
+                  className="mt-2 min-h-56 w-full glass-input rounded-3xl border-0 p-4 text-sm font-semibold leading-7 text-[#1c1b1b] outline-none placeholder:text-[#767586]"
                   onChange={(event) =>
                     setDraft((current) => ({ ...current, body: event.target.value }))
                   }
@@ -851,7 +852,7 @@ export function NotesView({ onToast }: { onToast: (message: string) => void }) {
                   {editingNote ? "Guardar cambios" : "Crear nota"}
                 </button>
                 <button
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#ebe7e7] px-5 text-sm font-black text-[#464554] transition hover:bg-[#e5e2e1]"
+                  className="glass-chip inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-black text-[#464554]"
                   onClick={closeComposer}
                   type="button"
                 >
@@ -891,9 +892,9 @@ function LoginDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1b1b]/20 p-4 backdrop-blur-sm">
+    <div className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
       <form
-        className="w-full max-w-[400px] rounded-[2rem] border border-white/80 bg-white/90 p-6 text-[#1c1b1b] shadow-[0_24px_80px_rgba(49,48,48,0.22)] backdrop-blur-2xl"
+        className="w-full max-w-[400px] glass-panel glass-panel-solid rounded-[2rem] p-6 text-[#1c1b1b]"
         onSubmit={(event) => void submit(event)}
       >
         <div className="flex items-start justify-between gap-4">
@@ -906,7 +907,7 @@ function LoginDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
           </div>
           <button
             aria-label="Cerrar acceso administrador"
-            className="rounded-full p-2 text-[#464554] transition hover:bg-[#ebe7e7] hover:text-[#1c1b1b]"
+            className="rounded-full p-2 text-[#464554] transition hover:bg-white/70 hover:text-[#1c1b1b]"
             onClick={onClose}
             type="button"
           >
@@ -920,7 +921,7 @@ function LoginDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
             <input
               autoComplete="username"
               autoFocus
-              className="mt-2 h-12 w-full rounded-2xl border-0 bg-[#f6f3f2] px-4 text-sm font-bold text-[#1c1b1b] outline-none transition focus:bg-white focus:ring-4 focus:ring-[#4648d4]/10"
+              className="mt-2 h-12 w-full glass-input rounded-2xl border-0 px-4 text-sm font-bold text-[#1c1b1b] outline-none"
               id="notas-admin-correo"
               onChange={(event) => setEmail(event.target.value)}
               type="email"
@@ -931,7 +932,7 @@ function LoginDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
             <span className="text-xs font-black uppercase tracking-wider text-[#464554]">Contraseña</span>
             <input
               autoComplete="current-password"
-              className="mt-2 h-12 w-full rounded-2xl border-0 bg-[#f6f3f2] px-4 text-sm font-bold text-[#1c1b1b] outline-none transition focus:bg-white focus:ring-4 focus:ring-[#4648d4]/10"
+              className="mt-2 h-12 w-full glass-input rounded-2xl border-0 px-4 text-sm font-bold text-[#1c1b1b] outline-none"
               id="notas-admin-contrasena"
               onChange={(event) => setPassword(event.target.value)}
               type="password"
