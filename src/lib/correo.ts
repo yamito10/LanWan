@@ -2,7 +2,7 @@
  * Correo para el Ejecutivo Post Venta a partir de la plantilla del folio.
  *
  * La plantilla se lee aquí, en el navegador. A Gemini (función /api/correo) solo
- * se le manda la Nota para que redacte el asunto y el mensaje; los datos de
+ * se le manda la Nota para que redacte el mensaje; los datos de
  * contacto se copian tal cual, así la IA no puede cambiarlos.
  */
 
@@ -16,7 +16,7 @@ export type CorreoCampo =
   | "correo"
   | "nota";
 
-/** Campos de la plantilla, en el orden y con el nombre que llevan en el correo. */
+/** Campos de la plantilla, en el orden y con el nombre que llevan en el correo (la Nota no se incluye). */
 export const CORREO_CAMPOS: Array<{ id: CorreoCampo; label: string }> = [
   { id: "segmento", label: "Segmento" },
   { id: "cuenta", label: "Cuenta" },
@@ -32,9 +32,8 @@ export type CorreoPlantilla = Record<CorreoCampo, string>;
 
 export const CORREO_NOTA_MAX_CHARS = 5_000;
 
-// Etiquetas aceptadas, sin acentos y en minúsculas. "folio" no es parte del
-// formato, pero si viene se aprovecha para el asunto.
-const ETIQUETAS: Record<CorreoCampo | "folio", string[]> = {
+// Etiquetas aceptadas, sin acentos y en minúsculas.
+const ETIQUETAS: Record<CorreoCampo, string[]> = {
   segmento: ["segmento"],
   cuenta: ["numero de cuenta", "no. de cuenta", "num. de cuenta", "cuenta"],
   razon: ["razon social/titular", "razon social", "titular"],
@@ -49,10 +48,7 @@ const ETIQUETAS: Record<CorreoCampo | "folio", string[]> = {
   ],
   correo: ["correo electronico", "correos", "correo", "e-mail", "email"],
   nota: ["notas", "nota"],
-  folio: ["numero de folio", "no. de folio", "folio"],
 };
-
-type Etiqueta = keyof typeof ETIQUETAS;
 
 /** Sin acentos ni mayúsculas, conservando la longitud para poder cortar el original. */
 function plano(text: string) {
@@ -62,8 +58,8 @@ function plano(text: string) {
   }).join("");
 }
 
-const CAMPO_DE_ETIQUETA = new Map<string, Etiqueta>();
-for (const [campo, etiquetas] of Object.entries(ETIQUETAS) as Array<[Etiqueta, string[]]>) {
+const CAMPO_DE_ETIQUETA = new Map<string, CorreoCampo>();
+for (const [campo, etiquetas] of Object.entries(ETIQUETAS) as Array<[CorreoCampo, string[]]>) {
   for (const etiqueta of etiquetas) CAMPO_DE_ETIQUETA.set(etiqueta.replace(/[.\s]+/g, ""), campo);
 }
 
@@ -96,7 +92,6 @@ function limpio(value: string) {
 
 export type LecturaPlantilla = {
   datos: CorreoPlantilla;
-  folio: string;
   /** Campos que venían en la plantilla con algún valor. */
   llenos: CorreoCampo[];
   /** Campos que faltan o venían vacíos. */
@@ -111,11 +106,11 @@ export type LecturaPlantilla = {
  * línea de un campo que todavía no ha aparecido.
  */
 export function leerPlantilla(texto: string): LecturaPlantilla {
-  const valores: Partial<Record<Etiqueta, string>> = {};
+  const valores: Partial<Record<CorreoCampo, string>> = {};
   const ignoradas: string[] = [];
-  let actual: Etiqueta | null = null;
+  let actual: CorreoCampo | null = null;
 
-  const guardar = (campo: Etiqueta, value: string) => {
+  const guardar = (campo: CorreoCampo, value: string) => {
     const previo = valores[campo];
     if (campo === "nota") valores.nota = previo === undefined ? value : `${previo}\n${value}`;
     else if (!previo) valores[campo] = limpio(value);
@@ -169,21 +164,20 @@ export function leerPlantilla(texto: string): LecturaPlantilla {
   const llenos = CORREO_CAMPOS.map(({ id }) => id).filter((id) => datos[id]);
   return {
     datos,
-    folio: valores.folio ?? "",
     llenos,
     faltan: CORREO_CAMPOS.map(({ id }) => id).filter((id) => !datos[id]),
     ignoradas,
   };
 }
 
-/** Los datos de la plantilla, un renglón por campo, tal como van en el correo. */
-export function textoPlantilla(datos: CorreoPlantilla) {
-  return CORREO_CAMPOS.map(({ id, label }) => `${label}: ${datos[id]}`.trimEnd()).join("\n");
-}
-
-export function armarAsunto(partes: { tema: string; folio: string; razon: string }) {
-  const folio = partes.folio.trim();
-  return [partes.tema.trim(), folio && `Folio ${folio}`, partes.razon.trim()].filter(Boolean).join(" - ");
+/**
+ * Los datos del cliente, un renglón por campo, tal como van en el correo. La Nota
+ * no se incluye: ya está redactada en el mensaje.
+ */
+export function textoDatos(datos: CorreoPlantilla) {
+  return CORREO_CAMPOS.filter(({ id }) => id !== "nota")
+    .map(({ id, label }) => `${label}: ${datos[id]}`.trimEnd())
+    .join("\n");
 }
 
 export function armarCorreo(partes: {
@@ -197,11 +191,28 @@ export function armarCorreo(partes: {
   return [
     ejecutivo ? `Buen día, ${ejecutivo}:` : "Buen día:",
     partes.mensaje.trim(),
-    textoPlantilla(partes.datos),
+    textoDatos(partes.datos),
     firma ? `Saludos,\n${firma}` : "Saludos.",
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+const PATRON_CORREO = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const PATRON_NUMERO = /\d+(?:\.\d+)?/g;
+
+/** Texto comparable: sin acentos, mayúsculas ni comas de millares. */
+function comparable(text: string) {
+  return plano(text).replace(/(\d),(?=\d{3})/g, "$1");
+}
+
+/** Correos y números del texto (los de adentro de un correo no se repiten aparte). */
+function datosExactos(text: string) {
+  const base = comparable(text);
+  return {
+    correos: new Set(base.match(PATRON_CORREO) ?? []),
+    numeros: new Set(base.replace(PATRON_CORREO, " ").match(PATRON_NUMERO) ?? []),
+  };
 }
 
 const MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ");
@@ -212,19 +223,14 @@ const DIAS = "lunes martes miercoles jueves viernes sabado domingo".split(" ");
  * Nota: probablemente la IA los cambió o los agregó.
  */
 export function datosNoIncluidosEnNota(nota: string, redaccion: string) {
-  const sinComas = (text: string) => plano(text).replace(/(\d),(?=\d{3})/g, "$1");
-  const origen = sinComas(nota);
-  const destino = sinComas(redaccion);
-  const numeros = new Set(origen.match(/\d+(?:\.\d+)?/g) ?? []);
-  const dudosos = new Set<string>();
-
-  for (const [correo] of destino.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)) {
-    if (!origen.includes(correo)) dudosos.add(correo);
-  }
-  const sinCorreos = destino.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, " ");
-  for (const [numero] of sinCorreos.matchAll(/\d+(?:\.\d+)?/g)) {
-    if (!numeros.has(numero)) dudosos.add(numero);
-  }
+  const origen = comparable(nota);
+  const destino = comparable(redaccion);
+  const enNota = datosExactos(nota);
+  const enRedaccion = datosExactos(redaccion);
+  const dudosos = new Set<string>([
+    ...[...enRedaccion.correos].filter((correo) => !enNota.correos.has(correo)),
+    ...[...enRedaccion.numeros].filter((numero) => !enNota.numeros.has(numero)),
+  ]);
   for (const palabra of [...MESES, ...DIAS]) {
     if (!new RegExp(`\\b${palabra}\\b`).test(destino)) continue;
     // Se acepta la abreviatura: "dic" o "dic." por diciembre.
@@ -233,10 +239,23 @@ export function datosNoIncluidosEnNota(nota: string, redaccion: string) {
   return [...dudosos];
 }
 
-export type RedaccionCorreo = { asunto: string; mensaje: string };
+/**
+ * Correos y números de 3 cifras o más que están en la Nota pero no en la
+ * redacción. La Nota no va en el correo, así que esos datos se perderían.
+ */
+export function datosDeNotaOmitidos(nota: string, redaccion: string) {
+  const enNota = datosExactos(nota);
+  const enRedaccion = datosExactos(redaccion);
+  return [
+    ...[...enNota.correos].filter((correo) => !enRedaccion.correos.has(correo)),
+    ...[...enNota.numeros].filter(
+      (numero) => numero.replace(".", "").length >= 3 && !enRedaccion.numeros.has(numero),
+    ),
+  ];
+}
 
-/** Pide a Gemini el asunto y el mensaje. Vienen vacíos si la Nota no describe nada. */
-export async function pedirRedaccion(nota: string, signal?: AbortSignal): Promise<RedaccionCorreo> {
+/** Pide a Gemini el mensaje. Viene vacío si la Nota no describe nada. */
+export async function pedirRedaccion(nota: string, signal?: AbortSignal): Promise<string> {
   let response: Response;
   try {
     response = await fetch("/api/correo", {
@@ -253,13 +272,13 @@ export async function pedirRedaccion(nota: string, signal?: AbortSignal): Promis
   }
 
   const data = (await response.json().catch(() => null)) as
-    | { asunto?: unknown; mensaje?: unknown; error?: unknown }
+    | { mensaje?: unknown; error?: unknown }
     | null;
   if (!response.ok || typeof data?.mensaje !== "string") {
     const message = typeof data?.error === "string" ? data.error : "";
     throw new Error(message || `No se pudo redactar el correo (error ${response.status}).`);
   }
-  return { asunto: typeof data.asunto === "string" ? data.asunto : "", mensaje: data.mensaje };
+  return data.mensaje;
 }
 
 const CLAVE_FIRMA = "lanwan-correo-firma-v1";

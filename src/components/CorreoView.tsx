@@ -5,12 +5,12 @@ import { Button } from "./Button";
 import { Card } from "./Card";
 import { copyText } from "../lib/copyText";
 import {
-  armarAsunto,
   armarCorreo,
   cargarFirma,
   CORREO_CAMPOS,
   CORREO_NOTA_MAX_CHARS,
   type CorreoCampo,
+  datosDeNotaOmitidos,
   datosNoIncluidosEnNota,
   guardarFirma,
   leerPlantilla,
@@ -22,7 +22,7 @@ const PLANTILLA_VACIA = CORREO_CAMPOS.map(({ label }) => `${label}:`).join("\n")
 const etiqueta = (campo: CorreoCampo) => CORREO_CAMPOS.find(({ id }) => id === campo)?.label ?? campo;
 
 /** Lo que devolvió la IA y la Nota con la que se hizo. */
-type Redaccion = { nota: string; asunto: string; dudosos: string[] };
+type Redaccion = { nota: string; dudosos: string[] };
 
 const labelClass = "text-xs font-black tracking-wide text-[#464554]";
 const avisoClass = "rounded-2xl bg-[#fff3cd] p-3 text-xs font-bold leading-relaxed text-[#7c4a03]";
@@ -31,9 +31,6 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
   const [plantilla, setPlantilla] = useState("");
   const [ejecutivo, setEjecutivo] = useState("");
   const [firma, setFirma] = useState(cargarFirma);
-  // null = se usa el que se detecta o genera; texto = escrito a mano.
-  const [folioManual, setFolioManual] = useState<string | null>(null);
-  const [asuntoManual, setAsuntoManual] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [redaccion, setRedaccion] = useState<Redaccion | null>(null);
   const [loading, setLoading] = useState(false);
@@ -45,10 +42,6 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
 
   const lectura = useMemo(() => leerPlantilla(plantilla), [plantilla]);
   const { datos } = lectura;
-  const folio = folioManual ?? lectura.folio;
-  const asunto =
-    asuntoManual ??
-    (mensaje.trim() ? armarAsunto({ tema: redaccion?.asunto ?? "", folio, razon: datos.razon }) : "");
   const correo = armarCorreo({ ejecutivo, mensaje, datos, firma });
 
   const hayPlantilla = Boolean(plantilla.trim());
@@ -58,9 +51,13 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
   const desfasada = redaccion !== null && Boolean(mensaje.trim()) && redaccion.nota !== datos.nota;
   const dudosos = useMemo(() => {
     if (!redaccion?.dudosos.length) return [];
-    const actuales = datosNoIncluidosEnNota(redaccion.nota, `${asunto}\n${mensaje}`);
+    const actuales = datosNoIncluidosEnNota(redaccion.nota, mensaje);
     return redaccion.dudosos.filter((dato) => actuales.includes(dato));
-  }, [asunto, mensaje, redaccion]);
+  }, [mensaje, redaccion]);
+  const omitidos = useMemo(
+    () => (redaccion && mensaje.trim() ? datosDeNotaOmitidos(redaccion.nota, mensaje) : []),
+    [mensaje, redaccion],
+  );
   const listo = Boolean(mensaje.trim()) && !desfasada && !loading;
 
   function cancelar() {
@@ -72,8 +69,6 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
   function limpiarResultado() {
     cancelar();
     setEjecutivo("");
-    setFolioManual(null);
-    setAsuntoManual(null);
     setMensaje("");
     setRedaccion(null);
     setError("");
@@ -89,7 +84,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
       Boolean(datos.cuenta && nueva.cuenta) &&
       datos.cuenta !== nueva.cuenta &&
       (datos.razon !== nueva.razon || datos.nota !== nueva.nota);
-    if (otroCliente && (mensaje || ejecutivo || folioManual || loading)) {
+    if (otroCliente && (mensaje || ejecutivo || loading)) {
       limpiarResultado();
       onToast("Folio nuevo: se quitaron los datos del correo anterior.");
     }
@@ -114,17 +109,12 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
     try {
       const nueva = await pedirRedaccion(nota, controller.signal);
       if (controller.signal.aborted) return;
-      if (!nueva.mensaje) {
+      if (!nueva) {
         setError("La IA no encontró una solicitud en la Nota. Complétala o escribe la redacción a mano.");
         return;
       }
-      setRedaccion({
-        nota,
-        asunto: nueva.asunto,
-        dudosos: datosNoIncluidosEnNota(nota, `${nueva.asunto}\n${nueva.mensaje}`),
-      });
-      setAsuntoManual(null);
-      setMensaje(nueva.mensaje);
+      setRedaccion({ nota, dudosos: datosNoIncluidosEnNota(nota, nueva) });
+      setMensaje(nueva);
       onToast("Correo redactado. Revísalo antes de copiarlo.");
     } catch (caught) {
       if (controller.signal.aborted) return;
@@ -151,9 +141,9 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
     onToast("Campos limpiados.");
   }
 
-  async function copiar(texto: string, exito: string) {
-    const copied = await copyText(texto);
-    onToast(copied ? exito : "No pude copiar el texto.");
+  async function copiarCorreo() {
+    const copied = await copyText(correo);
+    onToast(copied ? "Correo copiado. Pégalo en tu correo." : "No pude copiar el correo.");
   }
 
   return (
@@ -259,40 +249,6 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className={labelClass}>Folio (opcional, va en el asunto)</span>
-            <input
-              autoComplete="off"
-              className="field mt-2 h-10 px-3.5 font-mono text-sm"
-              onChange={(event) => setFolioManual(event.target.value)}
-              value={folio}
-            />
-          </label>
-          <div className="sm:col-span-2">
-            <label className={labelClass} htmlFor="correo-asunto">
-              Asunto
-            </label>
-            <div className="mt-2 flex gap-2">
-              <input
-                autoComplete="off"
-                className="field h-10 min-w-0 flex-1 px-3.5 text-sm"
-                id="correo-asunto"
-                onChange={(event) => setAsuntoManual(event.target.value)}
-                placeholder="Se llena al redactar"
-                value={asunto}
-              />
-              <Button
-                aria-label="Copiar asunto"
-                className="shrink-0"
-                disabled={!listo || !asunto.trim()}
-                onClick={() => void copiar(asunto, "Asunto copiado.")}
-                variant="secondary"
-              >
-                <Copy className="h-4 w-4" />
-                Copiar
-              </Button>
-            </div>
-          </div>
-          <label className="block sm:col-span-2">
             <span className={labelClass}>Redacción</span>
             <textarea
               className="field mt-2 min-h-40 p-4 text-sm leading-relaxed"
@@ -322,6 +278,12 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
               <span className="font-mono">{dudosos.join(", ")}</span>.
             </p>
           ) : null}
+          {omitidos.length && !desfasada ? (
+            <p className={`${avisoClass} sm:col-span-2`} data-testid="correo-omitidos">
+              Estos datos de la Nota no quedaron en la redacción:{" "}
+              <span className="font-mono">{omitidos.join(", ")}</span>. Agrégalos si el ejecutivo los necesita.
+            </p>
+          ) : null}
         </div>
 
         <div className="glass-foot p-5">
@@ -335,7 +297,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
           <Button
             className="mt-4 w-full sm:w-auto"
             disabled={!listo}
-            onClick={() => void copiar(correo, "Correo copiado. Pégalo en tu correo.")}
+            onClick={() => void copiarCorreo()}
             variant="primary"
           >
             <Copy className="h-4 w-4" />

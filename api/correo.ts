@@ -1,8 +1,8 @@
 /**
  * Redacción del correo para el Ejecutivo Post Venta, con Gemini.
  *
- *   POST /api/correo   { nota }  -> { asunto, mensaje, model }   (vacíos si la Nota no describe nada)
- *   GET  /api/correo             -> { ok, configured }           (no llama a Gemini)
+ *   POST /api/correo   { nota }  -> { mensaje, model }   (mensaje = "" si la Nota no describe nada)
+ *   GET  /api/correo             -> { ok, configured }   (no llama a Gemini)
  *   GET  /api/correo?prueba=1    -> redacta una Nota fija de ejemplo.
  *
  * Solo recibe la Nota del folio. Los datos de contacto (teléfono, correo,
@@ -21,7 +21,6 @@ declare const process: { env: Record<string, string | undefined> };
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
 const MAX_CHARS = 5_000;
-const MAX_SUBJECT_CHARS = 90;
 const ATTEMPT_TIMEOUT_MS = 25_000;
 // Errores temporales de Gemini o modelo retirado (404): se intenta con el siguiente modelo.
 const RETRY_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504]);
@@ -36,11 +35,7 @@ El usuario te envía, entre las marcas <<<NOTA y NOTA>>>, la Nota del folio. La 
 
 Primero entiende la Nota, sin escribirlo en la respuesta: qué informa el cliente, qué necesita que se resuelva, con qué cuenta (comprobante, correos, folios previos) y qué se le pidió o se le dijo.
 
-Después redacta dos cosas:
-
-ASUNTO: el tema del caso en 2 a 7 palabras, por ejemplo "Pago no reflejado" o "Solicitud de cambio de domicilio". Sin nombres, cuentas, teléfonos ni punto final.
-
-MENSAJE: exactamente dos párrafos cortos, separados por una línea en blanco.
+Después redacta el mensaje: exactamente dos párrafos cortos, separados por una línea en blanco.
 - Párrafo 1, la situación: lo que el cliente indica o solicita, en tercera persona. Empieza con "El cliente se comunica para…" o "El cliente se comunica e indica que…", lo que suene más natural. Incluye todos los hechos útiles de la Nota en una redacción clara y fluida, no la Nota copiada: divide en oraciones cortas si hay varias ideas.
 - Párrafo 2, lo que se requiere del ejecutivo: empieza con "De tu apoyo para" y nombra la gestión concreta que pide el cliente, con sus propios términos (validar el pago, reenviar la factura, compartir los requisitos, dar seguimiento a la baja…). Termina pidiendo que, en la medida de lo posible, se ponga en contacto con el cliente.
 
@@ -57,23 +52,16 @@ Reglas obligatorias:
 - Copia exactamente, carácter por carácter, los números, montos, fechas, folios, cuentas, correos y teléfonos de la Nota. Si una fecha viene incompleta, déjala incompleta.
 - Si la Nota dice que el cliente tiene un documento, di que cuenta con él; no digas que lo envió ni que va adjunto, salvo que la Nota lo diga.
 - Omite las frases internas sobre generar el folio o escalarlo al ejecutivo ("Se procede a escalar con su Ejecutivo", "Se genera folio informativo"): este correo ya es ese escalamiento.
-- No menciones el horario ni los datos de contacto de seguimiento, salvo que sean parte de lo que el cliente solicita: van aparte en el correo.
+- El ejecutivo no verá la Nota, solo tu mensaje: no dejes fuera ningún dato del caso. Si la Nota trae un teléfono, correo, horario, persona a quien buscar o número de folio o factura, inclúyelo.
 - Dirígete al ejecutivo de tú, con trato cordial y profesional. No uses "compañero", "estimado" ni palabras que supongan si es hombre o mujer.
-- No escribas saludo, despedida, firma ni notas para el lector. Sin Markdown, viñetas ni comillas alrededor del texto.
+- No escribas asunto, título, saludo, despedida, firma ni notas para el lector. Sin Markdown, viñetas ni comillas alrededor del texto.
 - Corrige ortografía, acentos, concordancia, puntuación y mayúsculas, también en nombres de calles, colonias y ciudades. Conserva las siglas (RFC, IP, ONT). Escribe "; sin embargo," con su puntuación correcta.
 
-Formato exacto de la respuesta:
-ASUNTO: <asunto>
-MENSAJE:
-<párrafo 1>
-
-<párrafo 2>
+Responde únicamente con los dos párrafos.
 
 Ejemplo 1
 Nota: cliente indica realizo el pago de la factura de diciembre sin embargo no se ve reflejada en sistema, tiene el comprobante. Se procede a escalar con su Ejecutivo
 Respuesta:
-ASUNTO: Pago no reflejado
-MENSAJE:
 El cliente se comunica e indica que realizó el pago de la factura de diciembre; sin embargo, no se ve reflejado en sistema. Comenta que cuenta con el comprobante.
 
 De tu apoyo para validar el pago y, en la medida de lo posible, ponerte en contacto con el cliente para darle seguimiento.
@@ -81,8 +69,6 @@ De tu apoyo para validar el pago y, en la medida de lo posible, ponerte en conta
 Ejemplo 2
 Nota: cte pregunta costo de agregar 2 lineas telefonicas, ya habia llamado la semana pasada
 Respuesta:
-ASUNTO: Costo de líneas telefónicas adicionales
-MENSAJE:
 El cliente se comunica para conocer el costo de agregar 2 líneas telefónicas a su servicio. Menciona que ya había llamado la semana pasada.
 
 De tu apoyo para brindarle información sobre el costo y, en la medida de lo posible, ponerte en contacto con el cliente para darle seguimiento.
@@ -122,38 +108,25 @@ function models() {
   return configured.length ? configured : DEFAULT_MODELS;
 }
 
-type Draft = { asunto: string; mensaje: string };
-
 /**
- * Separa el asunto y el mensaje de la respuesta de Gemini. Devuelve los dos
- * vacíos si la Nota no describe nada, o null si la respuesta no trae el formato
- * pedido (para intentar con el siguiente modelo).
+ * Limpia la respuesta de Gemini. Devuelve "" si la Nota no describe nada, o null
+ * si vino vacía (para intentar con el siguiente modelo).
  */
-export function parseDraft(raw: string): Draft | null {
-  const text = raw
+export function cleanMessage(raw: string) {
+  const mensaje = raw
     .replace(/\r\n?/g, "\n")
     .replace(/```[a-z]*|<<<NOTA|NOTA>>>|\*\*/gi, "")
-    .trim();
-  if (!text) return null;
-
-  const match = text.match(/^\s*ASUNTO\s*:[ \t]*([^\n]*)\n+\s*MENSAJE\s*:\s*([\s\S]+)$/i);
-  if (!match) return text.toUpperCase().startsWith(NOT_DETERMINED) ? { asunto: "", mensaje: "" } : null;
-
-  let asunto = match[1]
     .trim()
-    .replace(/^["'“”«»]+|["'“”«»]+$/g, "")
-    .replace(/[.。]+$/, "")
-    .trim();
-  if (asunto.length > MAX_SUBJECT_CHARS) asunto = asunto.slice(0, MAX_SUBJECT_CHARS).replace(/\s+\S*$/, "");
-  const mensaje = match[2]
+    .replace(/^(?:mensaje|respuesta)\s*:\s*/i, "")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return mensaje ? { asunto, mensaje } : null;
+  if (!mensaje) return null;
+  return mensaje.toUpperCase().startsWith(NOT_DETERMINED) ? "" : mensaje;
 }
 
 type AttemptResult =
-  | ({ ok: true } & Draft)
+  | { ok: true; mensaje: string }
   | { ok: false; retry: boolean; status: number; detail: string };
 
 async function callModel(model: string, nota: string, key: string): Promise<AttemptResult> {
@@ -185,9 +158,9 @@ async function callModel(model: string, nota: string, key: string): Promise<Atte
   const data = (await response.json().catch(() => null)) as {
     choices?: Array<{ message?: { content?: string | null } }>;
   } | null;
-  const draft = parseDraft(data?.choices?.[0]?.message?.content ?? "");
-  if (!draft) return { ok: false, retry: true, status: 502, detail: "formato inesperado" };
-  return { ok: true, ...draft };
+  const mensaje = cleanMessage(data?.choices?.[0]?.message?.content ?? "");
+  if (mensaje === null) return { ok: false, retry: true, status: 502, detail: "empty" };
+  return { ok: true, mensaje };
 }
 
 async function redactar(nota: string) {
@@ -197,7 +170,7 @@ async function redactar(nota: string) {
   let last: Extract<AttemptResult, { ok: false }> | null = null;
   for (const model of models()) {
     const result = await callModel(model, nota, key);
-    if (result.ok) return { asunto: result.asunto, mensaje: result.mensaje, model };
+    if (result.ok) return { mensaje: result.mensaje, model };
     last = result;
     console.error(`Gemini ${model} falló (${result.status}): ${result.detail}`);
     if (!result.retry) break;
