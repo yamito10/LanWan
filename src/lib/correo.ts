@@ -32,8 +32,10 @@ export type CorreoPlantilla = Record<CorreoCampo, string>;
 
 export const CORREO_NOTA_MAX_CHARS = 5_000;
 
-// Etiquetas aceptadas, sin acentos y en minúsculas.
-const ETIQUETAS: Record<CorreoCampo, string[]> = {
+// Etiquetas aceptadas, sin acentos y en minúsculas. El folio normalmente se
+// escribe aparte, pero si viene en la plantilla se aprovecha.
+const ETIQUETAS: Record<CorreoCampo | "folio", string[]> = {
+  folio: ["numero de folio", "no. de folio", "folio"],
   segmento: ["segmento"],
   cuenta: ["numero de cuenta", "no. de cuenta", "num. de cuenta", "cuenta"],
   razon: ["razon social/titular", "razon social", "titular"],
@@ -50,6 +52,8 @@ const ETIQUETAS: Record<CorreoCampo, string[]> = {
   nota: ["notas", "nota"],
 };
 
+type Etiqueta = keyof typeof ETIQUETAS;
+
 /** Sin acentos ni mayúsculas, conservando la longitud para poder cortar el original. */
 function plano(text: string) {
   return Array.from(text, (char) => {
@@ -58,8 +62,8 @@ function plano(text: string) {
   }).join("");
 }
 
-const CAMPO_DE_ETIQUETA = new Map<string, CorreoCampo>();
-for (const [campo, etiquetas] of Object.entries(ETIQUETAS) as Array<[CorreoCampo, string[]]>) {
+const CAMPO_DE_ETIQUETA = new Map<string, Etiqueta>();
+for (const [campo, etiquetas] of Object.entries(ETIQUETAS) as Array<[Etiqueta, string[]]>) {
   for (const etiqueta of etiquetas) CAMPO_DE_ETIQUETA.set(etiqueta.replace(/[.\s]+/g, ""), campo);
 }
 
@@ -92,6 +96,8 @@ function limpio(value: string) {
 
 export type LecturaPlantilla = {
   datos: CorreoPlantilla;
+  /** Folio escrito en la plantilla, si lo traía. */
+  folio: string;
   /** Campos que venían en la plantilla con algún valor. */
   llenos: CorreoCampo[];
   /** Campos que faltan o venían vacíos. */
@@ -106,11 +112,11 @@ export type LecturaPlantilla = {
  * línea de un campo que todavía no ha aparecido.
  */
 export function leerPlantilla(texto: string): LecturaPlantilla {
-  const valores: Partial<Record<CorreoCampo, string>> = {};
+  const valores: Partial<Record<Etiqueta, string>> = {};
   const ignoradas: string[] = [];
-  let actual: CorreoCampo | null = null;
+  let actual: Etiqueta | null = null;
 
-  const guardar = (campo: CorreoCampo, value: string) => {
+  const guardar = (campo: Etiqueta, value: string) => {
     const previo = valores[campo];
     if (campo === "nota") valores.nota = previo === undefined ? value : `${previo}\n${value}`;
     else if (!previo) valores[campo] = limpio(value);
@@ -164,6 +170,7 @@ export function leerPlantilla(texto: string): LecturaPlantilla {
   const llenos = CORREO_CAMPOS.map(({ id }) => id).filter((id) => datos[id]);
   return {
     datos,
+    folio: valores.folio ?? "",
     llenos,
     faltan: CORREO_CAMPOS.map(({ id }) => id).filter((id) => !datos[id]),
     ignoradas,
@@ -171,18 +178,19 @@ export function leerPlantilla(texto: string): LecturaPlantilla {
 }
 
 /**
- * Los datos del cliente, un renglón por campo, tal como van en el correo. La Nota
- * no se incluye: ya está redactada en el mensaje.
+ * Folio, un renglón en blanco y los datos del cliente, un renglón por campo, tal
+ * como van en el correo. La Nota no se incluye: ya está redactada en el mensaje.
  */
-export function textoDatos(datos: CorreoPlantilla) {
-  return CORREO_CAMPOS.filter(({ id }) => id !== "nota")
-    .map(({ id, label }) => `${label}: ${datos[id]}`.trimEnd())
-    .join("\n");
+export function textoDatos(folio: string, datos: CorreoPlantilla) {
+  const renglon = (label: string, value: string) => `${label}: ${value}`.trimEnd();
+  const campos = CORREO_CAMPOS.filter(({ id }) => id !== "nota").map(({ id, label }) => renglon(label, datos[id]));
+  return [renglon("Folio", folio.trim()), "", ...campos].join("\n");
 }
 
 export function armarCorreo(partes: {
   ejecutivo: string;
   mensaje: string;
+  folio: string;
   datos: CorreoPlantilla;
   firma: string;
 }) {
@@ -191,7 +199,7 @@ export function armarCorreo(partes: {
   return [
     ejecutivo ? `Buen día, ${ejecutivo}:` : "Buen día:",
     partes.mensaje.trim(),
-    textoDatos(partes.datos),
+    textoDatos(partes.folio, partes.datos),
     firma ? `Saludos,\n${firma}` : "Saludos.",
   ]
     .filter(Boolean)

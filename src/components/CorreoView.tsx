@@ -10,6 +10,7 @@ import {
   CORREO_CAMPOS,
   CORREO_NOTA_MAX_CHARS,
   type CorreoCampo,
+  type CorreoPlantilla,
   datosDeNotaOmitidos,
   datosNoIncluidosEnNota,
   guardarFirma,
@@ -31,18 +32,25 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
   const [plantilla, setPlantilla] = useState("");
   const [ejecutivo, setEjecutivo] = useState("");
   const [firma, setFirma] = useState(cargarFirma);
+  // null = se usa el que venga en la plantilla; texto = escrito a mano.
+  const [folioManual, setFolioManual] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [redaccion, setRedaccion] = useState<Redaccion | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const controllerRef = useRef<AbortController | null>(null);
+  // Último caso pegado y si el pegado reemplaza toda la plantilla: sirven para
+  // no dejar el folio o la redacción de un caso en el siguiente.
+  const casoRef = useRef<CorreoPlantilla | null>(null);
+  const reemplazaTodoRef = useRef(false);
 
   // Si se sale del menú mientras redacta, se cancela la petición.
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   const lectura = useMemo(() => leerPlantilla(plantilla), [plantilla]);
   const { datos } = lectura;
-  const correo = armarCorreo({ ejecutivo, mensaje, datos, firma });
+  const folio = folioManual ?? lectura.folio;
+  const correo = armarCorreo({ ejecutivo, mensaje, folio, datos, firma });
 
   const hayPlantilla = Boolean(plantilla.trim());
   const notaLarga = datos.nota.length > CORREO_NOTA_MAX_CHARS;
@@ -69,6 +77,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
   function limpiarResultado() {
     cancelar();
     setEjecutivo("");
+    setFolioManual(null);
     setMensaje("");
     setRedaccion(null);
     setError("");
@@ -78,15 +87,20 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
     const value = event.target.value;
     setPlantilla(value);
     if ((event.nativeEvent as InputEvent).inputType !== "insertFromPaste") return;
-    // Se pegó el folio de otro cliente encima: no se conserva nada del anterior.
+    // Se pegó otro caso (otro cliente, o el mismo con otra Nota): no se conserva
+    // nada del anterior.
     const nueva = leerPlantilla(value).datos;
+    const previa = casoRef.current;
+    if (nueva.cuenta || nueva.nota) casoRef.current = nueva;
+    if (!previa) return;
     const otroCliente =
-      Boolean(datos.cuenta && nueva.cuenta) &&
-      datos.cuenta !== nueva.cuenta &&
-      (datos.razon !== nueva.razon || datos.nota !== nueva.nota);
-    if (otroCliente && (mensaje || ejecutivo || loading)) {
+      Boolean(previa.cuenta && nueva.cuenta) &&
+      previa.cuenta !== nueva.cuenta &&
+      (previa.razon !== nueva.razon || previa.nota !== nueva.nota);
+    const otraNota = reemplazaTodoRef.current && Boolean(nueva.nota) && previa.nota !== nueva.nota;
+    if ((otroCliente || otraNota) && (mensaje || ejecutivo || folioManual || loading)) {
       limpiarResultado();
-      onToast("Folio nuevo: se quitaron los datos del correo anterior.");
+      onToast("Caso nuevo: se quitaron el folio, el ejecutivo y la redacción anteriores.");
     }
   }
 
@@ -137,6 +151,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
 
   function limpiarTodo() {
     limpiarResultado();
+    casoRef.current = null;
     setPlantilla("");
     onToast("Campos limpiados.");
   }
@@ -168,6 +183,10 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
           className="field mt-5 min-h-80 p-4 text-sm leading-relaxed"
           onChange={cambiarPlantilla}
           onKeyDown={handleKeyDown}
+          onPaste={(event) => {
+            const { selectionStart, selectionEnd, value } = event.currentTarget;
+            reemplazaTodoRef.current = !value.trim() || (selectionStart === 0 && selectionEnd === value.length);
+          }}
           placeholder={PLANTILLA_VACIA}
           value={plantilla}
         />
@@ -249,6 +268,16 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
             />
           </label>
           <label className="block sm:col-span-2">
+            <span className={labelClass}>Folio</span>
+            <input
+              autoComplete="off"
+              className="field mt-2 h-10 px-3.5 font-mono text-sm"
+              onChange={(event) => setFolioManual(event.target.value)}
+              placeholder="El que generaste en el sistema"
+              value={folio}
+            />
+          </label>
+          <label className="block sm:col-span-2">
             <span className={labelClass}>Redacción</span>
             <textarea
               className="field mt-2 min-h-40 p-4 text-sm leading-relaxed"
@@ -287,6 +316,11 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
         </div>
 
         <div className="glass-foot p-5">
+          {listo && !folio.trim() ? (
+            <p className={`${avisoClass} mb-4`} data-testid="correo-sin-folio">
+              Falta el folio: el ejecutivo lo usa para identificar el caso.
+            </p>
+          ) : null}
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Así queda el correo</p>
           <div
             className="glass-code mt-2 whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed text-[#1c1b1b] [overflow-wrap:anywhere]"
