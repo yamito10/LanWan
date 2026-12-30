@@ -1,7 +1,15 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-export type MenuIconName = "olt" | "mesaOnt" | "asistenteOnt" | "care" | "disponibilidad" | "corrector" | "notes";
+export type MenuIconName =
+  | "olt"
+  | "mesaOnt"
+  | "asistenteOnt"
+  | "care"
+  | "disponibilidad"
+  | "corrector"
+  | "correo"
+  | "notes";
 
 // Colores del logo LanWan: trazos lavanda y resalto verde menta.
 const LINE = "#c0c1ff";
@@ -70,6 +78,13 @@ const glyphs: Record<MenuIconName, ReactNode> = {
     <>
       <path d="M10.5 33.5L17.5 14.5L24.5 33.5M13.2 26.5H21.8" fill="none" stroke={LINE} strokeWidth="3" {...round} />
       <path d="M26.5 27l3.6 3.6 7.4-8.1" fill="none" stroke={ACCENT} strokeWidth="3" {...round} />
+    </>
+  ),
+  // Correo: sobre con la solapa resaltada.
+  correo: (
+    <>
+      <rect fill="none" height="21" rx="4" stroke={LINE} strokeWidth="3" width="28" x="10" y="13.5" />
+      <path d="M15.5 19.5L24 26l8.5-6.5" fill="none" stroke={ACCENT} strokeWidth="3" {...round} />
     </>
   ),
   // Notas: notas apiladas con chincheta.

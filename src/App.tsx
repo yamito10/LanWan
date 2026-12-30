@@ -3,7 +3,7 @@ import { MenuIcon } from "./components/MenuIcon";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
-type View = "olt" | "mesaOnt" | "asistenteOnt" | "care" | "disponibilidad" | "corrector" | "notes";
+type View = "olt" | "mesaOnt" | "asistenteOnt" | "care" | "disponibilidad" | "corrector" | "correo" | "notes";
 
 const viewLoaders = {
   olt: () =>
@@ -30,6 +30,10 @@ const viewLoaders = {
     import("./components/CorrectorView").then((module) => ({
       default: module.CorrectorView,
     })),
+  correo: () =>
+    import("./components/CorreoView").then((module) => ({
+      default: module.CorreoView,
+    })),
   notes: () =>
     import("./components/NotesView").then((module) => ({
       default: module.NotesView,
@@ -42,6 +46,7 @@ const LazyAsistenteOntView = lazy(viewLoaders.asistenteOnt);
 const LazyResumenCareView = lazy(viewLoaders.care);
 const LazyDisponibilidadView = lazy(viewLoaders.disponibilidad);
 const LazyCorrectorView = lazy(viewLoaders.corrector);
+const LazyCorreoView = lazy(viewLoaders.correo);
 const LazyNotesView = lazy(viewLoaders.notes);
 
 function classNames(...values: Array<string | false | null | undefined>) {
@@ -87,6 +92,11 @@ function App() {
         id: "corrector",
         label: "Corrector",
         description: "Ortografia y redaccion",
+      },
+      {
+        id: "correo",
+        label: "Correo",
+        description: "Escalar a post venta",
       },
       {
         id: "notes",
@@ -203,6 +213,7 @@ function App() {
             {activeView === "care" ? <LazyResumenCareView onToast={notify} /> : null}
             {activeView === "disponibilidad" ? <LazyDisponibilidadView onToast={notify} /> : null}
             {activeView === "corrector" ? <LazyCorrectorView onToast={notify} /> : null}
+            {activeView === "correo" ? <LazyCorreoView onToast={notify} /> : null}
             {activeView === "notes" ? <LazyNotesView onToast={notify} /> : null}
           </Suspense>
         </main>
