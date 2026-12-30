@@ -1,5 +1,5 @@
 import { Copy, Eraser, Loader2, Sparkles } from "lucide-react";
-import { type ChangeEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type ClipboardEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Card } from "./Card";
@@ -12,18 +12,20 @@ import {
   type CorreoCampo,
   type CorreoPlantilla,
   datosDeNotaOmitidos,
-  datosNoIncluidosEnNota,
+  datosNoIncluidosEnCaso,
+  esOtroCaso,
   guardarFirma,
   leerPlantilla,
   pedirRedaccion,
+  textoCaso,
 } from "../lib/correo";
 
 const PLANTILLA_VACIA = CORREO_CAMPOS.map(({ label }) => `${label}:`).join("\n");
 
 const etiqueta = (campo: CorreoCampo) => CORREO_CAMPOS.find(({ id }) => id === campo)?.label ?? campo;
 
-/** Lo que devolvió la IA y la Nota con la que se hizo. */
-type Redaccion = { nota: string; dudosos: string[] };
+/** El caso con el que se hizo la redacción y los datos que la IA agregó o cambió. */
+type Redaccion = { caso: string; dudosos: string[] };
 
 const labelClass = "text-xs font-black tracking-wide text-[#464554]";
 const avisoClass = "rounded-2xl bg-[#fff3cd] p-3 text-xs font-bold leading-relaxed text-[#7c4a03]";
@@ -39,10 +41,9 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const controllerRef = useRef<AbortController | null>(null);
-  // Último caso pegado y si el pegado reemplaza toda la plantilla: sirven para
-  // no dejar el folio o la redacción de un caso en el siguiente.
-  const casoRef = useRef<CorreoPlantilla | null>(null);
-  const reemplazaTodoRef = useRef(false);
+  // Última plantilla pegada, para no dejar el folio o la redacción de un caso en
+  // el siguiente.
+  const previaRef = useRef<CorreoPlantilla | null>(null);
 
   // Si se sale del menú mientras redacta, se cancela la petición.
   useEffect(() => () => controllerRef.current?.abort(), []);
@@ -50,22 +51,20 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
   const lectura = useMemo(() => leerPlantilla(plantilla), [plantilla]);
   const { datos } = lectura;
   const folio = folioManual ?? lectura.folio;
+  const caso = textoCaso(datos);
   const correo = armarCorreo({ ejecutivo, mensaje, folio, datos, firma });
 
   const hayPlantilla = Boolean(plantilla.trim());
-  const notaLarga = datos.nota.length > CORREO_NOTA_MAX_CHARS;
+  const notaLarga = caso.length > CORREO_NOTA_MAX_CHARS;
   const faltanDatos = lectura.faltan.filter((campo) => campo !== "nota");
-  // La redacción es de otra Nota: no se deja copiar para no mezclar clientes.
-  const desfasada = redaccion !== null && Boolean(mensaje.trim()) && redaccion.nota !== datos.nota;
+  // La redacción es de otro caso: no se deja copiar para no mezclar clientes.
+  const desfasada = redaccion !== null && Boolean(mensaje.trim()) && redaccion.caso !== caso;
   const dudosos = useMemo(() => {
     if (!redaccion?.dudosos.length) return [];
-    const actuales = datosNoIncluidosEnNota(redaccion.nota, mensaje);
+    const actuales = datosNoIncluidosEnCaso(redaccion.caso, mensaje);
     return redaccion.dudosos.filter((dato) => actuales.includes(dato));
   }, [mensaje, redaccion]);
-  const omitidos = useMemo(
-    () => (redaccion && mensaje.trim() ? datosDeNotaOmitidos(redaccion.nota, mensaje) : []),
-    [mensaje, redaccion],
-  );
+  const omitidos = redaccion && mensaje.trim() ? datosDeNotaOmitidos(datos.nota, correo) : [];
   const listo = Boolean(mensaje.trim()) && !desfasada && !loading;
 
   function cancelar() {
@@ -83,22 +82,22 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
     setError("");
   }
 
-  function cambiarPlantilla(event: ChangeEvent<HTMLTextAreaElement>) {
-    const value = event.target.value;
-    setPlantilla(value);
-    if ((event.nativeEvent as InputEvent).inputType !== "insertFromPaste") return;
-    // Se pegó otro caso (otro cliente, o el mismo con otra Nota): no se conserva
-    // nada del anterior.
-    const nueva = leerPlantilla(value).datos;
-    const previa = casoRef.current;
-    if (nueva.cuenta || nueva.nota) casoRef.current = nueva;
-    if (!previa) return;
-    const otroCliente =
-      Boolean(previa.cuenta && nueva.cuenta) &&
-      previa.cuenta !== nueva.cuenta &&
-      (previa.razon !== nueva.razon || previa.nota !== nueva.nota);
-    const otraNota = reemplazaTodoRef.current && Boolean(nueva.nota) && previa.nota !== nueva.nota;
-    if ((otroCliente || otraNota) && (mensaje || ejecutivo || folioManual || loading)) {
+  function pegarPlantilla(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const { selectionStart, selectionEnd, value } = event.currentTarget;
+    const texto = event.clipboardData.getData("text").replace(/\r\n?/g, "\n");
+    const nueva = leerPlantilla(texto);
+    // Una plantilla completa siempre reemplaza a la anterior, aunque no se haya
+    // borrado; un fragmento se pega donde está el cursor.
+    const reemplaza =
+      nueva.llenos.length >= 4 || !value.trim() || (selectionStart === 0 && selectionEnd === value.length);
+    if (!texto.trim() || !reemplaza) return;
+
+    event.preventDefault();
+    setPlantilla(texto);
+    const previa = previaRef.current ?? datos;
+    if (nueva.llenos.length) previaRef.current = nueva.datos;
+    // Otro caso (otro cliente, o el mismo con otra Nota): no se conserva nada.
+    if (esOtroCaso(previa, nueva.datos) && (mensaje || ejecutivo || folioManual || loading)) {
       limpiarResultado();
       onToast("Caso nuevo: se quitaron el folio, el ejecutivo y la redacción anteriores.");
     }
@@ -106,8 +105,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
 
   async function redactar() {
     if (loading) return;
-    const nota = datos.nota;
-    if (!nota) {
+    if (!datos.nota) {
       onToast("La plantilla no trae texto en la Nota.");
       return;
     }
@@ -121,13 +119,13 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
     setLoading(true);
     setError("");
     try {
-      const nueva = await pedirRedaccion(nota, controller.signal);
+      const nueva = await pedirRedaccion(caso, controller.signal);
       if (controller.signal.aborted) return;
       if (!nueva) {
         setError("La IA no encontró una solicitud en la Nota. Complétala o escribe la redacción a mano.");
         return;
       }
-      setRedaccion({ nota, dudosos: datosNoIncluidosEnNota(nota, nueva) });
+      setRedaccion({ caso, dudosos: datosNoIncluidosEnCaso(caso, nueva) });
       setMensaje(nueva);
       onToast("Correo redactado. Revísalo antes de copiarlo.");
     } catch (caught) {
@@ -151,7 +149,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
 
   function limpiarTodo() {
     limpiarResultado();
-    casoRef.current = null;
+    previaRef.current = null;
     setPlantilla("");
     onToast("Campos limpiados.");
   }
@@ -169,7 +167,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
             <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Correo</p>
             <h3 className="mt-1 text-xl font-black text-[#1c1b1b]">Plantilla del folio</h3>
             <p className="mt-2 text-xs font-medium leading-relaxed text-[#464554]">
-              Pega la plantilla del folio. La IA lee la Nota y redacta el correo para el Ejecutivo Post
+              Pega la plantilla del folio. La IA lee el caso y redacta el correo para el Ejecutivo Post
               Venta; los datos del cliente se agregan tal como los pegaste.
             </p>
           </div>
@@ -181,12 +179,9 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
         <textarea
           aria-label="Plantilla del folio"
           className="field mt-5 min-h-80 p-4 text-sm leading-relaxed"
-          onChange={cambiarPlantilla}
+          onChange={(event) => setPlantilla(event.target.value)}
           onKeyDown={handleKeyDown}
-          onPaste={(event) => {
-            const { selectionStart, selectionEnd, value } = event.currentTarget;
-            reemplazaTodoRef.current = !value.trim() || (selectionStart === 0 && selectionEnd === value.length);
-          }}
+          onPaste={pegarPlantilla}
           placeholder={PLANTILLA_VACIA}
           value={plantilla}
         />
@@ -202,7 +197,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
           </Button>
         </div>
         <p className="mt-3 text-[11px] font-medium text-[#767586]">
-          Atajo: Ctrl + Enter. Solo la Nota se envía a Gemini (Google) para redactar.
+          Atajo: Ctrl + Enter. A Gemini (Google) solo se envían la Solicitud, el Motivo y la Nota.
         </p>
 
         {hayPlantilla ? (
@@ -291,10 +286,10 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
 
           {desfasada ? (
             <div className={`${avisoClass} sm:col-span-2`} data-testid="correo-desfasado">
-              La Nota cambió después de redactar. Presiona Redactar de nuevo para no mezclar casos.{" "}
+              El caso cambió después de redactar. Presiona Redactar de nuevo para no mezclar casos.{" "}
               <button
                 className="font-black underline underline-offset-2"
-                onClick={() => setRedaccion((actual) => actual && { ...actual, nota: datos.nota })}
+                onClick={() => setRedaccion((actual) => actual && { ...actual, caso })}
                 type="button"
               >
                 Conservar esta redacción
@@ -303,7 +298,7 @@ export function CorreoView({ onToast }: { onToast: (message: string) => void }) 
           ) : null}
           {dudosos.length && !desfasada ? (
             <p className={`${avisoClass} sm:col-span-2`} data-testid="correo-dudosos">
-              Revisa estos datos: aparecen en la redacción pero no en la Nota:{" "}
+              Revisa estos datos: aparecen en la redacción pero no en el caso:{" "}
               <span className="font-mono">{dudosos.join(", ")}</span>.
             </p>
           ) : null}

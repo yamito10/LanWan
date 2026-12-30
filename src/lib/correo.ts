@@ -2,29 +2,33 @@
  * Correo para el Ejecutivo Post Venta a partir de la plantilla del folio.
  *
  * La plantilla se lee aquí, en el navegador. A Gemini (función /api/correo) solo
- * se le manda la Nota para que redacte el mensaje; los datos de
- * contacto se copian tal cual, así la IA no puede cambiarlos.
+ * se le mandan la Solicitud, el Motivo y la Nota para que redacte el mensaje; los
+ * datos de contacto se copian tal cual, así la IA no puede cambiarlos.
  */
 
 export type CorreoCampo =
   | "segmento"
-  | "cuenta"
-  | "razon"
+  | "nombre"
+  | "solicitud"
+  | "motivo"
   | "contacto"
-  | "telefono"
+  | "telefonoFijo"
+  | "telefonoCelular"
+  | "email"
   | "horario"
-  | "correo"
   | "nota";
 
 /** Campos de la plantilla, en el orden y con el nombre que llevan en el correo (la Nota no se incluye). */
 export const CORREO_CAMPOS: Array<{ id: CorreoCampo; label: string }> = [
   { id: "segmento", label: "Segmento" },
-  { id: "cuenta", label: "Cuenta" },
-  { id: "razon", label: "Razón social" },
-  { id: "contacto", label: "Contacto de seguimiento" },
-  { id: "telefono", label: "Teléfono" },
+  { id: "nombre", label: "Nombre de quién se comunica" },
+  { id: "solicitud", label: "Solicitud" },
+  { id: "motivo", label: "Motivo" },
+  { id: "contacto", label: "Contacto para seguimiento" },
+  { id: "telefonoFijo", label: "Teléfono fijo" },
+  { id: "telefonoCelular", label: "Teléfono celular" },
+  { id: "email", label: "E-mail de contacto" },
   { id: "horario", label: "Horario de atención vía telefónica" },
-  { id: "correo", label: "Correo" },
   { id: "nota", label: "Nota" },
 ];
 
@@ -37,10 +41,12 @@ export const CORREO_NOTA_MAX_CHARS = 5_000;
 const ETIQUETAS: Record<CorreoCampo | "folio", string[]> = {
   folio: ["numero de folio", "no. de folio", "folio"],
   segmento: ["segmento"],
-  cuenta: ["numero de cuenta", "no. de cuenta", "num. de cuenta", "cuenta"],
-  razon: ["razon social/titular", "razon social", "titular"],
-  contacto: ["contacto de seguimiento", "nombre de contacto", "contacto"],
-  telefono: ["telefono de contacto", "telefonos", "telefono", "celular", "tel."],
+  nombre: ["nombre de quien se comunica", "quien se comunica", "nombre de quien llama"],
+  solicitud: ["solicitud"],
+  motivo: ["motivo de la solicitud", "motivo"],
+  contacto: ["contacto para seguimiento", "contacto de seguimiento", "nombre de contacto", "contacto"],
+  telefonoFijo: ["telefono fijo", "tel. fijo", "telefono de contacto", "telefono"],
+  telefonoCelular: ["telefono celular", "tel. celular", "telefono movil", "celular"],
   horario: [
     "horario de atencion via telefonica",
     "horario de atencion telefonica",
@@ -48,11 +54,22 @@ const ETIQUETAS: Record<CorreoCampo | "folio", string[]> = {
     "horario de contacto",
     "horario",
   ],
-  correo: ["correo electronico", "correos", "correo", "e-mail", "email"],
+  email: [
+    "e-mail de contacto",
+    "email de contacto",
+    "correo de contacto",
+    "correo electronico",
+    "correo",
+    "e-mail",
+    "email",
+  ],
   nota: ["notas", "nota"],
 };
 
 type Etiqueta = keyof typeof ETIQUETAS;
+
+// Campos donde se escriben frases: pueden seguir en el renglón de abajo.
+const TEXTO_LIBRE = new Set<Etiqueta>(["solicitud", "motivo", "horario"]);
 
 /** Sin acentos ni mayúsculas, conservando la longitud para poder cortar el original. */
 function plano(text: string) {
@@ -72,7 +89,6 @@ const PATRON_ETIQUETA = [...new Set(Object.values(ETIQUETAS).flat())]
   .map((etiqueta) =>
     etiqueta
       .replace(/\./g, "\\.?")
-      .replace(/\//g, "\\s*/\\s*")
       .replace(/ /g, "\\s+"),
   )
   .join("|");
@@ -80,7 +96,7 @@ const PATRON_ETIQUETA = [...new Set(Object.values(ETIQUETAS).flat())]
 const VINETA = "[\\s>*•·_-]*";
 // Etiqueta al inicio de línea: "Correo: x", "*Correo:* x", "Correo<tab>x".
 const AL_INICIO = new RegExp(`^${VINETA}(${PATRON_ETIQUETA})(?:\\s*\\d)?[*_]*\\s*(?::[*_]*|\\t)`);
-// Varias etiquetas en la misma línea: "Segmento: IV Cuenta: 0100...".
+// Varias etiquetas en la misma línea: "Segmento: IV Solicitud: pago...".
 const EN_LINEA = new RegExp(`[\\s,;|/]+[*_]*(${PATRON_ETIQUETA})(?:\\s*\\d)?[*_]*\\s*:[*_]*`, "g");
 
 function campoDe(etiqueta: string) {
@@ -114,6 +130,11 @@ export type LecturaPlantilla = {
 export function leerPlantilla(texto: string): LecturaPlantilla {
   const valores: Partial<Record<Etiqueta, string>> = {};
   const ignoradas: string[] = [];
+  // NFC: en textos copiados desde Mac el acento viene como un carácter aparte.
+  const lineas = texto.normalize("NFC").replace(/\r\n?/g, "\n").split("\n");
+  // Solo si la plantilla perdió los saltos de línea se buscan etiquetas a media
+  // línea; si no, "Motivo: cambio de correo: x" se partiría.
+  const enUnRenglon = lineas.filter((linea) => AL_INICIO.test(plano(linea))).length < 2;
   let actual: Etiqueta | null = null;
 
   const guardar = (campo: Etiqueta, value: string) => {
@@ -124,7 +145,7 @@ export function leerPlantilla(texto: string): LecturaPlantilla {
     else if (limpio(value)) valores[campo] = `${previo} / ${limpio(value)}`;
   };
 
-  for (const linea of texto.replace(/\r\n?/g, "\n").split("\n")) {
+  for (const linea of lineas) {
     const inicio = plano(linea).match(AL_INICIO);
     const campo = inicio ? campoDe(inicio[1]) : undefined;
     const esParteDeLaNota = actual === "nota" && campo !== undefined && valores[campo] !== undefined;
@@ -132,7 +153,7 @@ export function leerPlantilla(texto: string): LecturaPlantilla {
     if (inicio && campo && !esParteDeLaNota) {
       let resto = linea.slice(inicio[0].length);
       actual = campo;
-      while (actual !== "nota") {
+      while (enUnRenglon && actual !== "nota") {
         EN_LINEA.lastIndex = 0;
         const otra = EN_LINEA.exec(plano(resto));
         const siguiente = otra ? campoDe(otra[1]) : undefined;
@@ -149,11 +170,18 @@ export function leerPlantilla(texto: string): LecturaPlantilla {
       guardar("nota", linea);
       continue;
     }
-    if (!linea.trim()) continue;
-    // El valor venía en el renglón de abajo de su etiqueta (si no es otra
-    // etiqueta desconocida, como "Sucursal: Centro").
-    if (actual && !valores[actual] && !/^[^\d:]{2,40}:/.test(linea)) guardar(actual, linea);
-    else ignoradas.push(linea.trim());
+    if (!linea.trim()) {
+      // Un renglón en blanco termina el campo que ya tiene valor.
+      if (actual && valores[actual]) actual = null;
+      continue;
+    }
+    // Etiqueta desconocida, como "Sucursal: Centro".
+    const otraEtiqueta = /^[^\d:]{2,40}:/.test(linea);
+    // El valor venía en el renglón de abajo de su etiqueta, o sigue ahí.
+    if (actual && !otraEtiqueta && !valores[actual]) guardar(actual, linea);
+    else if (actual && !otraEtiqueta && TEXTO_LIBRE.has(actual)) {
+      valores[actual] = limpio(`${valores[actual]} ${linea}`);
+    } else ignoradas.push(linea.trim());
   }
 
   const datos = Object.fromEntries(
@@ -175,6 +203,23 @@ export function leerPlantilla(texto: string): LecturaPlantilla {
     faltan: CORREO_CAMPOS.map(({ id }) => id).filter((id) => !datos[id]),
     ignoradas,
   };
+}
+
+/** Lo que lee la IA: el caso, sin datos de contacto. */
+export function textoCaso(datos: CorreoPlantilla) {
+  return CORREO_CAMPOS.filter(({ id }) => (id === "solicitud" || id === "motivo" || id === "nota") && datos[id])
+    .map(({ id, label }) => `${label}: ${datos[id]}`)
+    .join("\n");
+}
+
+/**
+ * true si lo que se pega es otro caso y no el mismo con una corrección: cambió la
+ * Nota, o cambiaron tres o más datos de contacto.
+ */
+export function esOtroCaso(previa: CorreoPlantilla, nueva: CorreoPlantilla) {
+  if (previa.nota && nueva.nota && previa.nota !== nueva.nota) return true;
+  const contacto: CorreoCampo[] = ["nombre", "contacto", "telefonoFijo", "telefonoCelular", "email"];
+  return contacto.filter((campo) => previa[campo] && nueva[campo] && previa[campo] !== nueva[campo]).length >= 3;
 }
 
 /**
@@ -227,17 +272,17 @@ const MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octu
 const DIAS = "lunes martes miercoles jueves viernes sabado domingo".split(" ");
 
 /**
- * Números, correos, meses y días que aparecen en la redacción pero no en la
- * Nota: probablemente la IA los cambió o los agregó.
+ * Números, correos, meses y días que aparecen en la redacción pero no en el caso
+ * que leyó la IA: probablemente los cambió o los agregó.
  */
-export function datosNoIncluidosEnNota(nota: string, redaccion: string) {
-  const origen = comparable(nota);
+export function datosNoIncluidosEnCaso(caso: string, redaccion: string) {
+  const origen = comparable(caso);
   const destino = comparable(redaccion);
-  const enNota = datosExactos(nota);
+  const enCaso = datosExactos(caso);
   const enRedaccion = datosExactos(redaccion);
   const dudosos = new Set<string>([
-    ...[...enRedaccion.correos].filter((correo) => !enNota.correos.has(correo)),
-    ...[...enRedaccion.numeros].filter((numero) => !enNota.numeros.has(numero)),
+    ...[...enRedaccion.correos].filter((correo) => !enCaso.correos.has(correo)),
+    ...[...enRedaccion.numeros].filter((numero) => !enCaso.numeros.has(numero)),
   ]);
   for (const palabra of [...MESES, ...DIAS]) {
     if (!new RegExp(`\\b${palabra}\\b`).test(destino)) continue;
@@ -248,28 +293,28 @@ export function datosNoIncluidosEnNota(nota: string, redaccion: string) {
 }
 
 /**
- * Correos y números de 3 cifras o más que están en la Nota pero no en la
- * redacción. La Nota no va en el correo, así que esos datos se perderían.
+ * Correos y números de 3 cifras o más que están en la Nota pero no en el correo.
+ * La Nota no va adjunta, así que esos datos se perderían.
  */
-export function datosDeNotaOmitidos(nota: string, redaccion: string) {
+export function datosDeNotaOmitidos(nota: string, correo: string) {
   const enNota = datosExactos(nota);
-  const enRedaccion = datosExactos(redaccion);
+  const enCorreo = datosExactos(correo);
   return [
-    ...[...enNota.correos].filter((correo) => !enRedaccion.correos.has(correo)),
+    ...[...enNota.correos].filter((dato) => !enCorreo.correos.has(dato)),
     ...[...enNota.numeros].filter(
-      (numero) => numero.replace(".", "").length >= 3 && !enRedaccion.numeros.has(numero),
+      (numero) => numero.replace(".", "").length >= 3 && !enCorreo.numeros.has(numero),
     ),
   ];
 }
 
-/** Pide a Gemini el mensaje. Viene vacío si la Nota no describe nada. */
-export async function pedirRedaccion(nota: string, signal?: AbortSignal): Promise<string> {
+/** Pide a Gemini el mensaje. Viene vacío si el caso no describe nada. */
+export async function pedirRedaccion(caso: string, signal?: AbortSignal): Promise<string> {
   let response: Response;
   try {
     response = await fetch("/api/correo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nota }),
+      body: JSON.stringify({ nota: caso }),
       signal,
     });
   } catch (error) {
